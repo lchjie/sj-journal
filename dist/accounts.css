@@ -1,0 +1,236 @@
+.account-head,
+.account-actions,
+.rule-sources,
+.rule-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-head {
+  justify-content: space-between;
+}
+.account-head p {
+  line-height: 1.5;
+}
+.accounts-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 284px), 1fr));
+  align-items: start;
+}
+.account-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.account-card > strong {
+  font-size: 19px;
+  font-weight: 800;
+}
+.account-card p {
+  margin: 0;
+}
+.account-card .subtext {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.account-risk {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  background: var(--soft);
+  border: 1px solid var(--calendar-line);
+  border-radius: 8px;
+}
+.account-risk strong {
+  font-size: clamp(21px, 2vw, 31px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+.account-card .detail-grid {
+  margin: 0;
+}
+.account-card .detail-grid div,
+.rule-preview .detail-grid div {
+  padding: 8px 9px;
+  min-width: 0;
+}
+.account-card .detail-grid small,
+.rule-preview .detail-grid small {
+  color: var(--muted);
+  font-weight: 700;
+  white-space: normal;
+  line-height: 1.4;
+}
+.account-card .detail-grid strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.rule-stage {
+  padding-top: 9px;
+  display: grid;
+  gap: 7px;
+}
+.rule-stage h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.rule-stage p:empty {
+  display: none;
+}
+.rule-warning {
+  background: var(--calendar-down);
+  color: var(--red);
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.rule-sources {
+  border-top: 1px solid var(--edge);
+  padding-top: 8px;
+}
+.rule-sources :is(a, span),
+.rule-foot :is(button, span) {
+  font-size: 11px;
+}
+.rule-foot {
+  margin-top: auto;
+  padding-top: 9px;
+  justify-content: space-between;
+}
+.rule-timing:empty,
+#known-rules:empty {
+  display: none;
+}
+#account-dialog {
+  width: min(760px, calc(100vw - 24px));
+}
+.rule-template-field {
+  display: block;
+  color: var(--muted);
+  font-weight: 700;
+}
+.rule-form-section {
+  margin-block: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 10px;
+}
+.rule-form-section summary {
+  cursor: pointer;
+  font-weight: 750;
+  color: var(--ink);
+}
+.rule-form-section .entry-fields {
+  margin-bottom: 0;
+}
+.rule-checks {
+  display: grid;
+  gap: 5px;
+  margin-block: 7px;
+}
+.rule-checks label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rule-checks input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+.rule-preview {
+  margin-block: 10px;
+  padding: 7px;
+  border: 1px solid var(--edge);
+  background: var(--soft);
+  border-radius: 8px;
+  min-height: 38px;
+}
+.rule-preview .detail-grid {
+  margin: 0;
+}
+@media (max-width: 680px) {
+  .account-card .detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .account-actions {
+    gap: 5px;
+  }
+  .account-actions button {
+    padding-inline: 7px;
+  }
+}
+#rule-library {
+  width: min(730px, calc(100vw - 22px));
+  max-height: min(88dvh, 780px);
+}
+.library-search {
+  display: block;
+  font-weight: 700;
+}
+.rule-library-lists {
+  margin-top: 10px;
+  max-height: min(42dvh, 340px);
+  overflow: auto;
+}
+.library-group {
+  margin: 7px 0;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.library-group summary {
+  padding: 10px;
+  cursor: pointer;
+  background: var(--soft);
+  font-weight: 750;
+}
+.library-group summary span {
+  color: var(--muted);
+  margin-left: 8px;
+}
+.library-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid var(--edge);
+}
+.library-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.library-row strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.library-row .button {
+  min-height: 30px;
+  padding-inline: 8px;
+}
+#rule-document-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+#rule-document-form > button {
+  justify-self: start;
+}
+#rule-document-status {
+  margin: 2px 0;
+}
+#rule-document-form textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+#rule-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 8px;
+}

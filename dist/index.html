@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#122c23" />
+    <meta
+      name="description"
+      content="开源的多平台 Prop Firm 交易日志，支持账号规则、交易复盘及经济日历"
+    />
+    <title>SJ Journal · 交易日志</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="journal.css" />
+    <link rel="stylesheet" href="kit.css" />
+    <link rel="stylesheet" href="studio.css?v=readability" />
+    <link rel="stylesheet" href="accounts.css" />
+    <link rel="stylesheet" href="help.css" />
+  </head>
+  <body>
+    <svg
+      class="icon-bank"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <rect x="14" y="14" width="7" height="7" rx="1" />
+      </symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M16 3v4M8 3v4M3 10h18" />
+      </symbol>
+      <symbol id="i-orders" viewBox="0 0 24 24">
+        <path d="M4 6h16M4 12h16M4 18h16m-12-2v4m8-10v4M8 4v4" />
+      </symbol>
+      <symbol id="i-cards" viewBox="0 0 24 24">
+        <rect x="6" y="3" width="14" height="17" rx="2" />
+        <path d="M3 7v13a2 2 0 0 0 2 2h12m-4-15 3 4-3 4-3-4z" />
+      </symbol>
+      <symbol id="i-building" viewBox="0 0 24 24">
+        <path d="M3 10h18L12 4ZM5 20h14M3 22h18M7 10v10m5-10v10m5-10v10" />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" />
+      </symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24">
+        <path d="M12 16V4M8 8l4-4 4 4M4 16v4h16v-4" />
+      </symbol>
+      <symbol id="i-left" viewBox="0 0 24 24">
+        <path d="m15 6-6 6 6 6" />
+      </symbol>
+      <symbol id="i-right" viewBox="0 0 24 24">
+        <path d="m9 6 6 6-6 6" />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M4 12h15m-6-6 6 6-6 6" />
+      </symbol>
+      <symbol id="i-up" viewBox="0 0 24 24">
+        <path d="m4 17 6-6 4 4 6-9m-6 0h6v6" />
+      </symbol>
+      <symbol id="i-target" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="5" />
+        <circle cx="12" cy="12" r="1" />
+      </symbol>
+      <symbol id="i-bars" viewBox="0 0 24 24">
+        <path d="M5 20v-6m5 6V9m5 11v-4m5 4V5" />
+      </symbol>
+      <symbol id="i-inbox" viewBox="0 0 24 24">
+        <path d="m3 14 3-9h12l3 9v5H3zm0 0h6l1 2h4l1-2h6" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M6 18 18 6" />
+      </symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24">
+        <path d="M4 6h16M4 12h16M4 18h16" />
+      </symbol>
+      <symbol id="i-help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path
+          d="M9.4 9a2.7 2.7 0 0 1 5.3.7c0 1.5-1.5 2-2.2 2.8-.4.4-.5.8-.5 1.4m0 3.1h.01"
+        />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="5.7" />
+        <path d="m15 15 4.5 4.5" />
+      </symbol>
+    </svg>
+    <div class="shell">
+      <aside class="rail" id="rail">
+        <a class="brand" href="#overview" aria-label="SJ Journal 首页">
+          <img src="mark.svg" alt="" width="36" height="36" />
+          <span>SJ Journal</span>
+        </a>
+        <nav aria-label="交易日志导航" id="navigation">
+          <a href="#overview" data-view="overview"
+            ><svg><use href="#i-grid" /></svg>交易总览</a
+          >
+          <a href="#calendar" data-view="calendar"
+            ><svg><use href="#i-calendar" /></svg>盈亏日历</a
+          >
+          <a href="#trades" data-view="trades"
+            ><svg><use href="#i-orders" /></svg>逐笔成交</a
+          >
+          <a href="#accounts" data-view="accounts"
+            ><svg><use href="#i-building" /></svg>平台与账号</a
+          >
+          <a href="#strategies" data-view="strategies"
+            ><svg><use href="#i-cards" /></svg>策略表现</a
+          >
+          <a href="#economy" data-view="economy"
+            ><svg><use href="#i-bars" /></svg>经济日历</a
+          >
+        </nav>
+        <div class="rail-tools">
+          <a
+            href="#help"
+            class="rail-help"
+            data-view="help"
+            aria-label="帮助中心"
+            title="帮助中心"
+          >
+            <svg aria-hidden="true"><use href="#i-help" /></svg
+            ><span>帮助中心</span>
+          </a>
+          <button
+            type="button"
+            class="theme-button"
+            id="theme-toggle"
+            aria-label="切换深色模式"
+            title="切换主题"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z" />
+            </svg>
+            <span>切换主题</span>
+          </button>
+        </div>
+      </aside>
+      <main class="main" id="main">
+        <header class="top">
+          <button
+            class="icon-button menu-button"
+            id="menu-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="rail"
+            aria-label="展开导航"
+          >
+            <svg><use href="#i-menu" /></svg>
+          </button>
+          <div class="crumb">
+            <span class="compact-brand"
+              ><img src="mark.svg" alt="" width="30" height="30" />SJ
+              Journal</span
+            ><strong id="breadcrumb">交易总览</strong>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="button secondary" id="export">
+              <svg><use href="#i-download" /></svg>导出
+            </button>
+            <button type="button" class="button secondary" id="import">
+              <svg><use href="#i-upload" /></svg>导入
+            </button>
+            <button type="button" class="button primary" data-add>
+              ＋ 记一笔
+            </button>
+          </div>
+        </header>
+        <div class="page-head">
+          <h1 id="page-title">交易日志</h1>
+          <div class="page-tools">
+            <a class="example-link" id="example-link" href="?demo#overview"
+              >查看示例</a
+            >
+            <div class="session-zone">
+              <svg><use href="#i-calendar" /></svg>美东交易日 <span>ET</span>
+            </div>
+          </div>
+        </div>
+        <form class="filters" id="filters">
+          <label>平台<select name="platform" id="platform"></select></label>
+          <div class="filter-account">
+            <label for="account-picker-open">账号</label
+            ><select name="account" id="account" hidden></select
+            ><button
+              type="button"
+              id="account-picker-open"
+              class="account-filter"
+              aria-haspopup="dialog"
+            >
+              <svg aria-hidden="true"><use href="#i-building" /></svg
+              ><span>所有账号</span><span aria-hidden="true">⌄</span>
+            </button>
+          </div>
+          <label>阶段<select name="stage" id="stage"></select></label>
+          <label>策略<select name="signal" id="signal"></select></label>
+          <label
+            >日期范围<select name="range" id="range">
+              <option value="all">全部日期</option>
+              <option value="30">最近 30 个自然日</option>
+              <option value="90">最近 90 个自然日</option>
+              <option value="custom">自选日期</option>
+            </select></label
+          >
+          <button type="button" id="reset-filters" class="text-button">
+            重置
+          </button>
+          <div id="custom-range" class="custom-range" hidden>
+            <label>开始日期<input type="date" id="start-date" /></label
+            ><label>结束日期<input type="date" id="end-date" /></label>
+            <span id="date-error" class="field-error" role="status"></span>
+          </div>
+        </form>
+        <div id="content">
+          <div class="panel loading">正在读取交易日志…</div>
+        </div>
+        <footer class="page-footer">
+          <span>金额均为 USD · 日期按美东交易日</span>
+          <span class="footer-actions"
+            ><span id="updated"></span
+            ><a href="sj-journal-source.zip" download>下载源码 · MIT</a></span
+          >
+        </footer>
+      </main>
+    </div>
+    <dialog id="import-dialog" aria-labelledby="import-title">
+      <form id="import-form">
+        <div class="dialog-head">
+          <h2 id="import-title">导入成交</h2>
+          <button
+            class="icon-button"
+            type="button"
+            data-close
+            aria-label="关闭"
+          >
+            <svg><use href="#i-close" /></svg>
+          </button>
+        </div>
+        <p>
+          导入其他 Prop Firm 已平仓的
+          CSV。每行是一笔账户交易，复制交易可填写相同的 <code>group</code>。
+        </p>
+        <label
+          >交易文件<input
+            id="import-file"
+            type="file"
+            accept="text/csv,.csv"
+            required
+        /></label>
+        <p class="form-hint">
+          支持本应用导出格式。券商或 Prop Firm 的交易明细可填入通用模板。
+          <a class="text-button" href="#help/import-csv">查看 CSV 导入教程 →</a>
+        </p>
+        <p class="field-error" id="import-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" class="button secondary" id="template">
+            下载 CSV 模板</button
+          ><button type="submit" class="button primary">导入文件</button>
+        </div>
+        <details class="backup">
+          <summary>工作区备份</summary>
+          <p>备份包含交易、账号规则、备注和经济事件。</p>
+          <div class="dialog-actions">
+            <button type="button" id="backup-download" class="button secondary">
+              下载 JSON</button
+            ><button type="button" id="backup-restore" class="button secondary">
+              合并备份
+            </button>
+          </div>
+          <input
+            id="backup-file"
+            type="file"
+            accept="application/json,.json"
+            hidden
+          />
+        </details>
+      </form>
+    </dialog>
+    <dialog id="trade-dialog" aria-labelledby="trade-title">
+      <div id="trade-detail"></div>
+    </dialog>
+    <dialog id="account-picker" aria-labelledby="picker-title">
+      <div class="dialog-head">
+        <h2 id="picker-title">选择交易账号</h2>
+        <button class="icon-button" type="button" data-close aria-label="关闭">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <label class="picker-field"
+        >搜索平台、计划或账号<input
+          type="search"
+          id="account-query"
+          autocomplete="off"
+          autofocus
+      /></label>
+      <div class="picker-list" id="account-options"></div>
+      <p class="picker-count" id="account-picker-count" aria-live="polite"></p>
+    </dialog>
+    <dialog id="entry-dialog" aria-labelledby="entry-title">
+      <form id="entry-form">
+        <div class="dialog-head">
+          <h2 id="entry-title">手动记一笔</h2>
+          <button
+            class="icon-button"
+            type="button"
+            data-close
+            aria-label="关闭"
+          >
+            <svg><use href="#i-close" /></svg>
+          </button>
+        </div>
+        <div class="entry-fields">
+          <label
+            >平台<input
+              name="platform"
+              list="platform-list"
+              placeholder="例如 Topstep"
+              required
+              maxlength="80"
+          /></label>
+          <label
+            >账号<input
+              name="account"
+              list="account-list"
+              required
+              maxlength="80"
+          /></label>
+          <label
+            >阶段<select name="stage">
+              <option value="Challenge">考核</option>
+              <option value="Funded">资金</option>
+              <option value="Live">实盘</option>
+              <option value="Sim">模拟</option>
+            </select></label
+          >
+          <label
+            >交易日（美东）<input name="date" type="date" required
+          /></label>
+          <label
+            >品种<input
+              name="instrument"
+              placeholder="MNQ"
+              required
+              maxlength="32"
+          /></label>
+          <label
+            >策略或分类<input
+              name="signal"
+              placeholder="例如 开盘突破"
+              list="signal-list"
+              required
+              maxlength="80"
+          /></label>
+          <label
+            >方向<select name="side">
+              <option value="long">多</option>
+              <option value="short">空</option>
+            </select></label
+          >
+          <label
+            >手数<input name="quantity" type="number" min="1" step="1" required
+          /></label>
+          <label
+            >毛盈亏 USD<input name="gross" type="number" step=".01" required
+          /></label>
+          <label
+            >净盈亏 USD（可空）<input name="net" type="number" step=".01"
+          /></label>
+        </div>
+        <datalist id="platform-list"></datalist
+        ><datalist id="account-list"></datalist
+        ><datalist id="signal-list"></datalist>
+        <label
+          >复盘备注<textarea name="note" maxlength="2000"></textarea>
+        </label>
+        <p class="field-error" id="entry-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="submit" class="button primary">保存记录</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="account-dialog" aria-labelledby="account-title">
+      <form id="account-form">
+        <div class="dialog-head">
+          <h2 id="account-title">账号规则</h2>
+          <button
+            class="icon-button"
+            type="button"
+            data-close
+            aria-label="关闭"
+          >
+            <svg><use href="#i-close" /></svg>
+          </button>
+        </div>
+        <label class="rule-template-field">
+          平台规则模板<select name="ruleId">
+            <option value="">自定义 / 已有规则</option>
+          </select>
+        </label>
+        <p class="subtext" id="known-rules"></p>
+        <div class="entry-fields">
+          <label>平台<input name="platform" required maxlength="80" /></label>
+          <label>账号<input name="account" required maxlength="80" /></label>
+          <label
+            >计划名称<input
+              name="program"
+              placeholder="例如 Flex 或 Combine"
+              maxlength="80"
+          /></label>
+          <label
+            >阶段<select name="stage">
+              <option value="Challenge">考核</option>
+              <option value="Funded">资金</option>
+              <option value="Live">实盘</option>
+              <option value="Sim">模拟</option>
+            </select></label
+          >
+          <label
+            >起始账户规模 USD<input
+              name="size"
+              type="number"
+              step=".01"
+              min="1"
+              required
+          /></label>
+          <label
+            >回撤模式<select name="mode">
+              <option value="eod">EOD 跟踪</option>
+              <option value="static">固定底线</option>
+              <option value="intraday">盘中跟踪</option>
+            </select></label
+          >
+          <label
+            >最大回撤 USD<input
+              name="drawdown"
+              type="number"
+              min="0.01"
+              step=".01"
+          /></label>
+          <label
+            >日亏限制 USD<input name="dll" type="number" min="0.01" step=".01"
+          /></label>
+          <label
+            >盈利目标 USD<input
+              name="target"
+              type="number"
+              min="0.01"
+              step=".01"
+          /></label>
+          <label
+            >当前净值（含浮盈亏）USD<input
+              name="equity"
+              type="number"
+              step=".01"
+          /></label>
+          <label
+            >官方面板 MLL 底线 USD<input name="floor" type="number" step=".01"
+          /></label>
+          <label
+            >当日开盘权益 USD<input name="dayStart" type="number" step=".01"
+          /></label>
+        </div>
+        <details class="rule-form-section" open>
+          <summary>当前账户快照</summary>
+          <p class="subtext">录入平台面板上的当前阶段和当前出金周期数据。</p>
+          <div class="entry-fields" id="snapshot-extra"></div>
+          <div class="rule-checks">
+            <label
+              ><input
+                type="checkbox"
+                name="payoutLockApplied"
+              />平台已因出金锁定底线</label
+            >
+          </div>
+        </details>
+        <details class="rule-form-section" id="custom-rules">
+          <summary>自定义止追、考核和出金条款</summary>
+          <label
+            >公开规则来源<input
+              name="customSource"
+              type="url"
+              maxlength="500"
+              placeholder="https://"
+          /></label>
+          <div class="rule-checks">
+            <label
+              ><input
+                type="checkbox"
+                name="locksAfterPayout"
+              />首次出金后锁定底线</label
+            >
+            <label
+              ><input
+                type="checkbox"
+                name="enablePayout"
+              />使用自定义出金规则</label
+            >
+            <label
+              ><input
+                type="checkbox"
+                name="payoutStrict"
+              />出金一致性必须严格小于上限</label
+            >
+            <label
+              ><input
+                type="checkbox"
+                name="payoutBestEver"
+              />一致性沿用账户全程最佳日</label
+            >
+            <label
+              ><input
+                type="checkbox"
+                name="payoutSettlement"
+              />安全垫按最新结算余额计算</label
+            >
+          </div>
+          <label
+            >出金金额基数<select name="payoutBasis">
+              <option value="cycle">当前出金周期利润</option>
+              <option value="balance">当前余额</option>
+              <option value="accountProfit">当前余额减起始余额</option>
+              <option value="reserve">当前余额超出安全垫的部分</option>
+            </select></label
+          >
+          <div class="entry-fields" id="custom-extra"></div>
+        </details>
+        <div
+          id="account-live-preview"
+          class="rule-preview"
+          aria-live="polite"
+        ></div>
+        <label
+          >规则来源与备注<textarea name="note" maxlength="1500"></textarea>
+        </label>
+        <p class="field-error" id="account-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="submit" class="button primary">保存账号规则</button>
+        </div>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <input
+      type="file"
+      id="account-snapshot-file"
+      accept=".json,application/json"
+      hidden
+    />
+    <dialog id="rule-library" aria-labelledby="rule-library-title">
+      <div class="dialog-head">
+        <h2 id="rule-library-title">平台规则库</h2>
+        <button class="icon-button" data-close type="button" aria-label="关闭">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <label class="library-search"
+        >搜索公司、产品或资金规模<input
+          id="rule-library-query"
+          type="search"
+          placeholder="例如 FundedNext、Tradovate、50K"
+      /></label>
+      <div class="rule-library-lists" id="rule-library-results"></div>
+      <details id="rule-doc-panel" class="rule-form-section">
+        <summary>从官方规则读取或粘贴条款</summary>
+        <form id="rule-document-form">
+          <label
+            >官方公开规则网址<input
+              name="ruleUrl"
+              type="url"
+              placeholder="https://"
+          /></label>
+          <button type="button" id="read-rule-doc" class="button secondary">
+            读取官方页面
+          </button>
+          <label
+            >规则原文<textarea
+              name="ruleText"
+              rows="4"
+              maxlength="32000"
+              placeholder="也可以粘贴该计划和阶段的条款"
+            ></textarea>
+          </label>
+          <button type="submit" class="button secondary">提取数值草稿</button>
+          <p id="rule-document-status" class="subtext" role="status"></p>
+          <div id="rule-candidates"></div>
+          <button
+            type="button"
+            class="button primary"
+            id="apply-rule-candidates"
+          >
+            带入自定义规则
+          </button>
+        </form>
+      </details>
+    </dialog>
+    <script src="journal.js?v=help" type="module"></script>
+  </body>
+</html>
