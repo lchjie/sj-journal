@@ -110,6 +110,9 @@
           <a href="#strategies" data-view="strategies"
             ><svg><use href="#i-cards" /></svg>策略表现</a
           >
+          <a href="#insights" data-view="insights"
+            ><svg><use href="#i-target" /></svg>交易分析</a
+          >
           <a href="#economy" data-view="economy"
             ><svg><use href="#i-bars" /></svg>经济日历</a
           >
@@ -158,6 +161,12 @@
             ><strong id="breadcrumb">交易总览</strong>
           </div>
           <div class="header-actions">
+            <button
+              type="button"
+              class="button secondary sync-chip"
+              id="sync-chip"
+              hidden
+            ></button>
             <button type="button" class="button secondary" id="export">
               <svg><use href="#i-download" /></svg>导出
             </button>
@@ -172,7 +181,15 @@
         <div class="page-head">
           <h1 id="page-title">交易日志</h1>
           <div class="page-tools">
-            <a class="example-link" id="example-link" href="?demo#overview"
+            <div
+              class="segmented stage-switch"
+              id="stage-switch"
+              role="group"
+              aria-label="按账号阶段切换"
+            >
+              <button type="button" data-stage="Challenge">考核账号</button
+              ><button type="button" data-stage="Funded">出金账号</button>
+            </div>            <a class="example-link" id="example-link" href="?demo#overview"
               >查看示例</a
             >
             <div class="session-zone">
@@ -248,10 +265,13 @@
             id="import-file"
             type="file"
             accept="text/csv,.csv"
+            multiple
             required
         /></label>
         <p class="form-hint">
-          支持本应用导出格式。券商或 Prop Firm 的交易明细可填入通用模板。
+          支持本应用导出格式，以及 Volumetrica / dxFeed 账户的
+          <code>trades_list_*.csv</code>、Tradovate 的 <code>Fills.csv</code>
+          （可一次选多个）。其他明细可填入通用模板。
           <a class="text-button" href="#help/import-csv">查看 CSV 导入教程 →</a>
         </p>
         <p class="field-error" id="import-error" role="alert"></p>
@@ -260,6 +280,19 @@
             下载 CSV 模板</button
           ><button type="submit" class="button primary">导入文件</button>
         </div>
+        <details class="backup sync-box" id="sync-box" open hidden>
+          <summary>NinjaTrader 自动同步</summary>
+          <p>
+            选择插件写出的 <code>文档\sj-journal-sync</code> 文件夹。页面打开时约每
+            5 秒读取一次：新平仓的成交自动入账，账户余额与净值同步到同名账号。
+          </p>
+          <div class="dialog-actions">
+            <button type="button" id="sync-folder" class="button secondary">
+              选择同步文件夹
+            </button>
+          </div>
+          <p class="form-hint" id="sync-status" role="status"></p>
+        </details>
         <details class="backup">
           <summary>工作区备份</summary>
           <p>备份包含交易、账号规则、备注和经济事件。</p>
@@ -532,6 +565,9 @@
           class="rule-preview"
           aria-live="polite"
         ></div>
+        <label
+          >考核截止日期（可选）<input type="date" name="deadline"
+        /></label>
         <label
           >规则来源与备注<textarea name="note" maxlength="1500"></textarea>
         </label>

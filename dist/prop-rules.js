@@ -441,6 +441,13 @@ export function evaluateAccount(account) {
     limitReached,
     dataEnough,
     payoutPossible,
+    // what could be requested from today's balance once every condition is met
+    potential: dollars(ceiling),
+    potentialNet: dollars(
+      ceiling === null || share == null
+        ? null
+        : Math.round((ceiling * share) / 100),
+    ),
     ceiling: dollars(capCents),
     payoutCount,
   };

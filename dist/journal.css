@@ -2062,3 +2062,289 @@ textarea:focus-visible {
     font-size: 9px !important;
   }
 }
+
+/* NinjaTrader sync folder */
+.sync-chip {
+  color: var(--green);
+}
+.sync-chip.pending {
+  color: var(--red);
+}
+.sync-box code {
+  word-break: break-all;
+}
+
+/* evaluation / funded switch */
+.stage-switch[hidden] {
+  display: none;
+}
+.stage-switch button {
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.stage-switch button:disabled {
+  opacity: 0.45;
+}
+.page-tools {
+  flex-wrap: wrap;
+}
+
+/* edge score, daily bars, trade analysis */
+.score-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.7fr);
+  gap: 15px;
+  margin-bottom: 15px;
+}
+.score-layout > .panel,
+.insight-grid > .panel {
+  min-width: 0;
+  margin: 0;
+}
+.edge-total {
+  font-size: 28px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.edge-total small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.score-layout svg.edge-radar {
+  display: block;
+  width: 100%;
+  height: auto;
+  stroke: none;
+  max-width: 380px;
+  margin: 0 auto;
+}
+.edge-radar text {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.edge-radar tspan {
+  font-weight: 700;
+  fill: var(--ink);
+}
+.radar-ring {
+  fill: none;
+  stroke: var(--edge);
+}
+.radar-shape {
+  fill: var(--fill-chart);
+  stroke: var(--line-chart);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.day-chart {
+  padding: 12px 4px 0 62px;
+}
+.day-plot {
+  position: relative;
+  height: 230px;
+}
+.day-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--edge);
+}
+.day-line.zero {
+  border-color: var(--zero-chart);
+}
+.day-line i {
+  position: absolute;
+  right: 100%;
+  margin-right: 8px;
+  transform: translateY(-50%);
+  font: 11px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.day-columns,
+.day-labels {
+  display: flex;
+}
+.day-columns {
+  position: absolute;
+  inset: 0;
+}
+.day-columns button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.day-columns button:hover,
+.day-columns button:focus-visible {
+  background: var(--halo);
+}
+.day-columns span {
+  position: absolute;
+  left: 50%;
+  width: min(62%, 22px);
+  min-height: 2px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+}
+.day-columns .win {
+  background: var(--win-chart);
+}
+.day-columns .loss {
+  background: var(--loss-chart);
+}
+.day-labels span {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+  font: 11px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.insight-lead {
+  margin: 0 0 14px;
+  color: var(--muted);
+}
+.insight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+  gap: 15px;
+  margin-bottom: 15px;
+}
+.insight-grid + .panel {
+  margin-bottom: 15px;
+}
+.insight-table {
+  min-width: 0;
+}
+.insight-table td:last-child {
+  width: 18%;
+}
+.insight-bar {
+  display: block;
+  height: 8px;
+  min-width: 2px;
+  border-radius: 4px;
+  background: var(--win-chart);
+}
+.insight-bar.negative {
+  background: var(--loss-chart);
+}
+.thin-sample {
+  opacity: 0.55;
+}
+.trade-review fieldset {
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+.trade-review legend {
+  margin-bottom: 7px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.trade-review .tag-choice {
+  display: inline-flex;
+  margin: 0;
+  cursor: pointer;
+}
+.tag-choice input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  opacity: 0;
+}
+.tag-choice span {
+  padding: 5px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.tag-choice input:checked + span {
+  border-color: var(--accent);
+  background: var(--lavender);
+  font-weight: 700;
+}
+.tag-choice input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  .score-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* candles in the trade dialog */
+#trade-dialog.with-chart {
+  width: min(100vw, 860px);
+}
+#trade-dialog.chart-full {
+  width: 100vw;
+}
+.trade-chart {
+  margin: 14px 0;
+}
+.trade-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.trade-chart-plot {
+  height: 360px;
+}
+.chart-full .trade-chart-plot {
+  height: max(360px, calc(100dvh - 330px));
+}
+.trade-chart-plot svg {
+  width: 35px;
+  height: 19px;
+  fill: none;
+  stroke: none;
+}
+.fill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font: 12px var(--mono);
+}
+.fill-list span {
+  color: var(--muted);
+}
+.trades-table tbody tr:has([data-trade], [data-copies]) {
+  cursor: pointer;
+}
+.detail-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  [data-detail-full] {
+    display: none;
+  }
+}
+.day-trade.copy-child {
+  margin-left: 18px;
+}
+.trades-table tr.copy-child td:first-child {
+  padding-left: 22px;
+}

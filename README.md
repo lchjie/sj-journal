@@ -1,67 +1,87 @@
-# SJ Journal
+# SJ Journal + NinjaTrader Sync
 
-面向 Prop Firm 期货交易者的开源交易日志。在一个工作区复盘成交、查看多个账号的考核与出金进度，并把经济数据发布时间与交易日放在一起看。
+面向 Prop Firm 期货交易者的本地交易日志。本仓库是 [xxomega2077xx/sj-journal](https://github.com/xxomega2077xx/sj-journal) 的修改版，增加了 NinjaTrader 8 自动同步、Tradovate 和 Volumetrica 报表导入、K 线复盘和交易分析。
 
-[在线体验](https://sj-journal.kolo111.chatgpt.site/?demo#overview) · [完整使用教程](https://sj-journal.kolo111.chatgpt.site/?demo#help) · [账号和快照教程](https://sj-journal.kolo111.chatgpt.site/?demo#help/account-buttons)
+> **English:** A modified version of [SJ Journal](https://github.com/xxomega2077xx/sj-journal) by [@xxomega2077xx](https://github.com/xxomega2077xx) (MIT). It adds two read-only NinjaTrader 8 add-ons for automatic trade sync, importers for Tradovate and Volumetrica reports, candle charts inside each trade, and trade analytics. The interface is in Chinese.
 
-![SJ Journal 交易总览，展示演示账本的统计、收益曲线和盈亏日历](docs/overview.png)
+![SJ Journal 原版的交易总览，演示数据](docs/overview.png)
 
-## 安装与启动
+截图来自原版，成交为虚构数据。
 
-先安装最新版 [Node.js 24 LTS](https://nodejs.org/en/download)。第一次使用也可以先打开上面的在线体验，演示成交为虚构数据。
+## 原作者
 
-### Windows
+**SJ Journal 由 [@xxomega2077xx](https://github.com/xxomega2077xx) 创建并开源。** 账本、盈亏日历、考核与出金规则、规则库、经济日历、帮助中心和界面设计都来自原项目。喜欢这个工具，请先给[原仓库](https://github.com/xxomega2077xx/sj-journal)点 Star。
 
-1. 在 GitHub 仓库页面选择 **Code → Download ZIP**，解压到本机。
-2. 打开解压后的文件夹，双击 `Start-Journal.cmd`。
-3. 在浏览器打开 [127.0.0.1:8765](http://127.0.0.1:8765/)；使用期间保持启动窗口打开。
+这里的修改不是原作者发布的。修改版的问题请在本仓库反馈。
 
-### Windows PowerShell、macOS 或 Linux
+## 比原版多了什么
 
-安装 Git 后在终端运行以下命令。已经下载 ZIP 的用户，在解压目录内运行最后一行即可。
+| 功能 | 说明 |
+| --- | --- |
+| NinjaTrader 自动同步 | 平仓后自动入账，同时更新账户余额和净值 |
+| 报表导入 | 直接导入 Tradovate 的 Fills 报表和 Volumetrica / dxFeed 的 `trades_list_*.csv`，可一次选多个文件 |
+| 成交里的 K 线 | 1 分、5 分、15 分、1 小时、4 小时和日线，标出进出场 |
+| 交易分析 | 按进场时段、持仓时间和星期统计，估算最大浮亏和浮盈，可加错误标签和规则 |
+| Edge Score | 六项指标的雷达图，加每日净盈亏柱状图 |
+| 当天交易 | 点盈亏日历里的日期，查看当天所有成交，最后进场的在最前 |
+| 合并复制单 | 同品种、同方向、2 秒内进场的成交合成一行，可随时展开 |
+| 考核 / 出金切换 | 一键只看考核账号或出金账号 |
+| 账号规则 | 考核截止日期，以及条件达标后可申请的出金金额 |
+
+## 安装
+
+1. 安装 [Node.js 24 LTS](https://nodejs.org/en/download)。
+2. 在本页选择 **Code → Download ZIP**，解压到本机。
+3. Windows 双击 `Open-Journal.cmd`，它会启动本机服务并打开 Chrome。
+
+macOS 或 Linux 在解压目录里运行：
 
 ```sh
-git clone https://github.com/xxomega2077xx/sj-journal.git
-cd sj-journal
 node --use-env-proxy scripts/preview.mjs
 ```
 
-打开 [本机工作区](http://127.0.0.1:8765/) 或 [本机演示](http://127.0.0.1:8765/?demo#overview)。按 Ctrl+C 关闭服务。普通使用只需要 Node.js。遇到 `EADDRINUSE` 时，请先关闭已启动的实例，或通过 `SJ_JOURNAL_PORT` 指定另一个端口。不同端口的浏览器存储独立，迁移时请先导出备份。
+然后打开 <http://127.0.0.1:8765/>。想先看演示数据，打开 <http://127.0.0.1:8765/?demo#overview>。
 
-## 第一次记账
+NinjaTrader 同步要用 Chrome 或 Edge，因为需要浏览器支持选择文件夹。
 
-1. 进入 **平台与账号 → 添加账号**。从规则库选好公司、计划、规模和阶段，也可以手动填写规则。
-2. 点击 **记一笔**，或在 **导入** 里下载 CSV 模板，把已有的已平仓成交导进来。
-3. 录入官方面板的账户快照，查看离考核目标、回撤底线和出金门槛还有多少。详情会按保存的规则和已录入的数据计算。
-4. 在盈亏日历选择某天，回看成交和复盘笔记。左下角的 **帮助中心** 可搜索完整使用教程。
+## NinjaTrader 8 插件
 
-## 功能与数据
+两个插件都在 `ninjatrader/` 里。它们**只读取数据，不下单，也不改仓位**。
 
-| 功能 | 使用方式 |
+| 文件 | 作用 |
 | --- | --- |
-| 成交与复盘 | 手动记账、导入通用 CSV、逐笔笔记、盈亏日历、胜率、Profit Factor 和复制单统计 |
-| Prop Firm 账号 | 按平台、计划和阶段分开记录。支持自定义规则及 EOD、盘中追踪和静态回撤 |
-| 考核与出金 | 结合余额、净值、回撤底线及出金周期快照，展示目标差额、合格日和一致性 |
-| 账户快照 | 手动录入或导入 JSON。支持文件选择器的浏览器可跟随一个由本机外部程序更新的快照文件 |
-| 经济日历 | 本地预览服务读取 FRED、美联储、BEA 和美国人口普查局的发布日程，统一显示纽约时间 |
-| 数据迁移 | 导出筛选后的成交 CSV，或将整个工作区备份成 JSON |
+| `ClaudeJournalExporter.cs` | 写出已平仓成交和账户余额，自动同步需要它 |
+| `ClaudeBarExporter.cs` | 写出 MNQ 和 ES 的 K 线，K 线图和浮亏浮盈估算需要它 |
 
-成交导入使用模板列名，第三方报表需要先映射列。每行是一笔已平仓的账户成交。最低必填列为 `date,platform,account,stage,instrument,signal,side,quantity,gross`。日期使用纽约交易日 `YYYY-MM-DD`，阶段使用 `Challenge`、`Funded`、`Live` 或 `Sim`，方向使用 `long` 或 `short`，金额单位为 USD。同一平台同一天使用相同 `group` 的成交可作为一个复制交易信号统计。
+1. **先确认没有持仓和挂单。** 编译会重启 NinjaTrader 里的所有插件。
+2. 把 `.cs` 文件复制到 `文档\NinjaTrader 8\bin\Custom\AddOns\`。
+3. 在 NinjaTrader 打开 **New → NinjaScript Editor**，按 **F5** 编译。
+4. 打开 `文档\sj-journal-sync\accounts.csv`，填好每个账户的平台、阶段和往返手续费。
+5. 在 SJ Journal 点 **导入 → NinjaTrader 自动同步 → 选择同步文件夹**，选 `文档\sj-journal-sync`。
 
-快照格式可在账号页下载。它以 `platform + account + stage` 匹配账号，旧快照会跳过。读取本机快照时，外部适配器须自行取得授权并更新文件。账户合规和可申请金额以 Prop Firm 官方面板为准。
+右上角显示「● NT 同步中」就可以了。详细说明见 [NT-SYNC.md](NT-SYNC.md)。
 
-账本保存在当前浏览器的本地存储，无需输入券商密码或交易 API 密钥。换浏览器或设备前，请导出完整备份。应用用于记录和查看，交易执行在券商或 Prop Firm 平台完成。
+## 使用前要知道
 
-## 开发与自托管
+- K 线功能目前只支持 MNQ、NQ、ES 和 MES，并且电脑时区要设为美东时间。
+- 交易时 NinjaTrader 要开着并保持连接，否则可能漏掉成交。
+- 账本存在当前浏览器里。清理浏览器数据或换电脑之前，请在 **导入 → 工作区备份** 下载 JSON。
+- `文档\sj-journal-sync` 里有你的账号和成交，不要上传到 GitHub。
+- 回撤底线、合格日和可出金额以 Prop Firm 官方面板为准。
+- 本项目只用于记录和复盘，不构成投资建议。
 
-- `dist/` 存放浏览器直接使用的 HTML、CSS、JavaScript 和字体。
-- `server/` 包含经济日历、官方规则页读取和 Worker 入口。
-- `node tests/prop-rules.mjs` 运行回撤与账户规则测试。
-- `node scripts/build-worker.mjs` 生成 `dist/server/index.js`。直接托管静态资源也能记账，官方经济日历和规则页读取需要同源 API。
-- `python package_source.py` 生成站内「下载源码」用的 ZIP。此步骤只需要 Python 3，日常记账无需执行。
+## 开发
 
-欢迎用 [GitHub Issues](https://github.com/xxomega2077xx/sj-journal/issues) 提交反馈。复现实例请使用虚构账号和成交。[产品评审](docs/PRODUCT-REVIEW.md)列出了后续方向。
+- `dist/`：浏览器直接使用的文件，改完刷新页面即可。
+- `server/`、`scripts/`：本机服务，改完需要重启。
+- `node tests/prop-rules.mjs`：运行账户规则测试。
+- `python package_source.py`：重新生成站内「下载源码」的 ZIP。
 
-## 许可证
+## 致谢与许可证
 
-代码采用 [MIT](LICENSE)。随附字体采用 SIL Open Font License 1.1，各字体许可文件在 `dist/` 中一起分发。
+- [SJ Journal](https://github.com/xxomega2077xx/sj-journal)，作者 [@xxomega2077xx](https://github.com/xxomega2077xx)，MIT。原版权声明保留在 [LICENSE](LICENSE)。
+- [LuxAlgo trade-journal](https://github.com/LuxAlgo/trade-journal)，Edge Score 的计算公式，MIT，© LuxAlgo Global, LLC。
+- [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts)，K 线图，Apache-2.0，© TradingView, Inc. <https://www.tradingview.com/>
+- 随附字体采用 SIL Open Font License 1.1，许可文件在 `dist/` 中。
+
+新增部分由 Claude 协助编写，同样采用 MIT。NinjaTrader、Tradovate、Volumetrica 和各 Prop Firm 的名称属于各自所有者，本项目与它们没有关联。

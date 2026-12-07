@@ -2,6 +2,30 @@ import { syncSelects } from "./select-ui.js";
 import { evaluateAccount, ruleTemplates } from "./prop-rules.js";
 import { openRuleLibrary } from "./rule-library.js";
 import { renderHelp, bindHelp } from "./help.js";
+import { isVolumetrica, newYork, volumetricaRows } from "./volumetrica.js";
+import {
+  executionFills,
+  isTradovateFills,
+  otherSourceHas,
+  otherTradovateReport,
+  tradovateRows,
+} from "./tradovate.js";
+import {
+  cleanFills,
+  copyGroups,
+  defaultLists,
+  insightsPage,
+  loadExcursions,
+  reviewFields,
+  sameDecision,
+  timesFromNote,
+} from "./insights.js";
+import { scorePanels } from "./score.js";
+import {
+  closeTradeChart,
+  mountTradeChart,
+  tradeChartMarkup,
+} from "./trade-chart.js";
 import {
   normalizeRuleFields,
   prepareRulesForm,
@@ -17,6 +41,7 @@ const titles = {
   trades: "逐笔成交",
   accounts: "平台与账号",
   strategies: "策略表现",
+  insights: "交易分析",
   economy: "经济日历",
   help: "帮助中心",
 };
@@ -545,22 +570,66 @@ function calendar(rows, metric) {
       )}<span class="week-total">周盈亏</span></div><div class="calendar-grid">${cells}</div>
     <div class="calendar-key"><span><i class="green"></i>盈利</span><span><i class="red"></i>亏损</span><span><i class="macro-dot"></i>重要发布</span></div></section>`;
 }
+// Trade lists: newest day first, inside a day the last entry first. Copied trades can be merged.
+const MERGE_KEY = "sj-journal.merge-copies";
+let mergeCopies = localStorage.getItem(MERGE_KEY) === "1";
+const openCopies = new Set();
+const newestFirst = (a, b) =>
+  b.date.localeCompare(a.date) || (b.at?.[0] ?? 0) - (a.at?.[0] ?? 0);
+const entryTime = (r) => (r.at ? newYork(r.at[0]).time : "");
+const tradeGroups = (rows) =>
+  (mergeCopies ? copyGroups(rows) : rows.map((r) => [r])).sort((a, b) =>
+    newestFirst(a[0], b[0]),
+  );
+const mergeButton = (rows) =>
+  copyGroups(rows).some((group) => group.length > 1)
+    ? `<button type="button" class="text-button" data-merge>${mergeCopies ? "展开复制单" : "合并复制单"}</button>`
+    : "";
+function copySummary(group, metric) {
+  const total = sum(group, metric);
+  const signals = new Set(group.map((r) => r.signal));
+  const accounts = new Set(group.map((r) => packKey(r.platform, r.account))).size;
+  return {
+    total,
+    open: openCopies.has(group[0].id),
+    title: accounts > 1 ? `${accounts} 个账号` : `${group.length} 笔分批`,
+    platforms: [...new Set(group.map((r) => r.platform))].join("、"),
+    signal: signals.size === 1 ? group[0].signal : "多个策略",
+    quantity: group.reduce((n, r) => n + r.quantity, 0),
+  };
+}
+function dayTradeList(rows, metric) {
+  const about = (r) =>
+    [entryTime(r), `${esc(r.instrument)} ${directions[r.side]}`]
+      .filter(Boolean)
+      .join(" · ");
+  const single = (r, child = "") =>
+    `<button type="button" class="day-trade${child}" data-trade="${esc(r.id)}"><div><strong>${esc(r.signal)}</strong><small>${about(r)} · ${r.quantity} 手</small><small>${esc(r.account)}</small></div><strong class="number ${sign(pnl(r, metric))}">${signed(pnl(r, metric))}</strong></button>`;
+  return `<div class="day-trades">${tradeGroups(rows)
+    .map((group) => {
+      if (group.length === 1) return single(group[0]);
+      const s = copySummary(group, metric);
+      return `<button type="button" class="day-trade" data-copies="${esc(group[0].id)}" aria-expanded="${s.open}"><div><strong>${s.open ? "▾" : "▸"} ${s.title} · ${esc(s.signal)}</strong><small>${about(group[0])} · 共 ${s.quantity} 手</small><small>${esc(s.platforms)}</small></div><strong class="number ${sign(s.total)}">${signed(s.total)}</strong></button>${s.open ? group.map((r) => single(r, " copy-child")).join("") : ""}`;
+    })
+    .join("")}</div>`;
+}
 function dayPanel(rows, metric) {
   const same = selectedDay ? rows.filter((r) => r.date === selectedDay) : [];
-  return `<section class="panel day-review" tabindex="-1"><div class="panel-head"><div><h2>当日复盘</h2><p>${selectedDay ?? "点选日期"}</p></div><button class="text-button" data-add type="button">＋ 记一笔</button></div>
-    <strong class="day-total number ${sign(sum(same, metric))}">${same.length ? signed(sum(same, metric)) : "—"}</strong>${same.length ? `<div class="day-trades">${same.map((r) => `<button type="button" class="day-trade" data-trade="${esc(r.id)}"><div><strong>${esc(r.signal)}</strong><small>${esc(r.account)} · ${r.quantity} 手</small></div><strong class="number ${sign(pnl(r, metric))}">${signed(pnl(r, metric))}</strong></button>`).join("")}</div>` : resultEmpty("这一天暂无已平仓交易")}<div id="day-macro"></div></section>`;
+  return `<section class="panel day-review" tabindex="-1"><div class="panel-head"><div><h2>当日复盘</h2><p>${selectedDay ?? "点选日期"}</p></div><div class="detail-tools">${mergeButton(same)}<button class="text-button" data-add type="button">＋ 记一笔</button></div></div>
+    <strong class="day-total number ${sign(sum(same, metric))}">${same.length ? signed(sum(same, metric)) : "—"}</strong>${same.length ? dayTradeList(same, metric) : resultEmpty("这一天暂无已平仓交易")}<div id="day-macro"></div></section>`;
 }
 function tradesTable(rows, metric, limit = Infinity) {
   if (!rows.length) return resultEmpty("暂无符合筛选条件的成交");
-  return `<div class="table-wrap" tabindex="0" aria-label="逐笔成交表"><table class="trades-table trade-table"><thead><tr><th>交易日</th><th>平台 / 账号</th><th>策略</th><th>品种 · 方向</th><th class="number-right">手数</th><th class="number-right">${metric}</th></tr></thead><tbody>${[
-    ...rows,
-  ]
-    .sort((a, b) => b.date.localeCompare(a.date))
+  const line = (r, child = "") =>
+    `<tr${child}><td>${r.date}<span class="subtext">${entryTime(r)}</span></td><td>${esc(r.account)}<span class="subtext">${esc(r.platform)} · ${esc(phases[r.stage])}</span></td><td><button type="button" class="table-link" data-trade="${esc(r.id)}">${esc(r.signal)}</button></td><td>${esc(r.instrument)} &nbsp;<span class="tag ${r.side}">${directions[r.side]}</span></td><td class="number-right">${r.quantity}</td><td class="number number-right ${sign(pnl(r, metric))}">${signed(pnl(r, metric))}</td></tr>`;
+  return `<div class="table-wrap" tabindex="0" aria-label="逐笔成交表"><table class="trades-table trade-table"><thead><tr><th>交易日</th><th>平台 / 账号</th><th>策略</th><th>品种 · 方向</th><th class="number-right">手数</th><th class="number-right">${metric}</th></tr></thead><tbody>${tradeGroups(rows)
     .slice(0, limit)
-    .map(
-      (r) =>
-        `<tr><td>${r.date}</td><td>${esc(r.account)}<span class="subtext">${esc(r.platform)} · ${esc(phases[r.stage])}</span></td><td><button type="button" class="table-link" data-trade="${esc(r.id)}">${esc(r.signal)}</button></td><td>${esc(r.instrument)} &nbsp;<span class="tag ${r.side}">${directions[r.side]}</span></td><td class="number-right">${r.quantity}</td><td class="number number-right ${sign(pnl(r, metric))}">${signed(pnl(r, metric))}</td></tr>`,
-    )
+    .map((group) => {
+      const [r] = group;
+      if (group.length === 1) return line(r);
+      const s = copySummary(group, metric);
+      return `<tr><td>${r.date}<span class="subtext">${entryTime(r)}</span></td><td>${s.open ? "▾" : "▸"} ${s.title}<span class="subtext">${esc(s.platforms)}</span></td><td><button type="button" class="table-link" data-copies="${esc(r.id)}" aria-expanded="${s.open}">${esc(s.signal)}</button></td><td>${esc(r.instrument)} &nbsp;<span class="tag ${r.side}">${directions[r.side]}</span></td><td class="number-right">${s.quantity}</td><td class="number number-right ${sign(s.total)}">${signed(s.total)}</td></tr>${s.open ? group.map((t) => line(t, ' class="copy-child"')).join("") : ""}`;
+    })
     .join("")}</tbody></table></div>`;
 }
 function curveSeries(entries, mode) {
@@ -810,7 +879,7 @@ function performance(rows, metric) {
       ["all", "全部"],
     ],
     chartRange,
-  )}</div></div></div>${chart(rangeRows, metric, false)}${chart(rangeRows, metric, true)}</section>${outcomes(rows, metric)}</div>`;
+  )}</div></div></div>${chart(rangeRows, metric, false)}</section>${outcomes(rows, metric)}</div>`;
 }
 function outcomes(rows, metric) {
   const s = stats(rows, metric);
@@ -877,7 +946,7 @@ function ruleDetails(account) {
         : state.dataEnough
           ? "尚有条件未满足"
           : "待补出金周期数据";
-    stage = `<div class="rule-stage"><h3>出金进度</h3><p class="subtext">${label}</p><div class="detail-grid">${ruleLine("距最低出金 · 金额", ruleMoney(state.balanceGap))}${ruleLine("尚需合格日", state.daysGap == null ? "—" : `${state.daysGap} 天`)}${ruleLine("最高可申请（估算）", ruleMoney(state.maxRequest))}${ruleLine("按当前分成到账", ruleMoney(state.maxNet))}${ruleLine("按上限申请后距底线", ruleMoney(state.afterReserve))}${ruleLine("本次适用单笔上限", ruleMoney(state.ceiling))}</div>
+    stage = `<div class="rule-stage"><h3>出金进度</h3><p class="subtext">${label}</p><div class="detail-grid">${ruleLine("距最低出金 · 金额", ruleMoney(state.balanceGap))}${ruleLine("尚需合格日", state.daysGap == null ? "—" : `${state.daysGap} 天`)}${state.payoutPossible ? "" : ruleLine("条件达标后可申请 · 按当前余额", ruleMoney(state.potential)) + ruleLine("其中按分成到账", ruleMoney(state.potentialNet))}${ruleLine("最高可申请（估算）", ruleMoney(state.maxRequest))}${ruleLine("按当前分成到账", ruleMoney(state.maxNet))}${ruleLine("按上限申请后距底线", ruleMoney(state.afterReserve))}${ruleLine("本次适用单笔上限", ruleMoney(state.ceiling))}</div>
     <p class="subtext">${payout.days ? `需要 ${payout.days} 个${payout.daily ? `净利 ≥ ${ruleMoney(payout.daily)} 的` : ""}交易日。 ` : ""}${payout.consistency != null ? `${payout.bestDayEver ? "账户全程" : "本周期"}最佳日需${payout.strict ? "低于" : "不超过"}当期净利润的 ${payout.consistency}%。` : ""}</p>
     ${state.afterReserve != null && state.afterReserve <= 0 ? '<p class="rule-warning">估算按上限申请后，权益将触及或低于出金后的底线。</p>' : ""}
     ${rules.payoutNote ? `<p class="subtext">${esc(rules.payoutNote)}</p>` : ""}</div>`;
@@ -898,6 +967,11 @@ function ruleDetails(account) {
   return `${riskBlock}${stage}<p class="subtext rule-timing">${esc(rules.timing ?? "")}</p>${sources ? `<div class="rule-sources">${sources}<span class="subtext">${rules.reviewed} 核对</span></div>` : customSource}`;
 }
 
+function deadlineLine(r) {
+  if (!r.deadline) return "";
+  const days = Math.round((Date.parse(r.deadline) - Date.parse(today())) / 864e5);
+  return `<p class="${days <= 7 ? "rule-warning" : "subtext"}">截止 ${r.deadline} · ${days < 0 ? "已过期" : `还剩 ${days} 天`}</p>`;
+}
 function accountsPage(rows) {
   const all = new Map(
     scoped(data.accounts, true).map((r) => [accountKey(r), r]),
@@ -911,7 +985,7 @@ function accountsPage(rows) {
               const entries = rows.filter((t) => accountKey(t) === k),
                 metric = modeLabel(entries),
                 value = sum(entries, metric);
-              return `<article class="account-card"><span class="subtext">${esc(r.platform)} · ${phases[r.stage] ?? r.stage}${r.program ? ` · ${esc(r.program)}` : ""}</span><strong>${esc(r.account)}</strong><p class="subtext"><span class="${sign(value)}">${entries.length ? signed(value) : "—"}</span> · 账本${metric} · ${entries.length} 笔</p>${ruleDetails(r)}<div class="rule-foot"><span class="subtext">${snapshotCaption(r)}</span><button class="text-button" type="button" data-account="${esc(k)}">编辑规则 / 快照</button></div></article>`;
+              return `<article class="account-card"><span class="subtext">${esc(r.platform)} · ${phases[r.stage] ?? r.stage}${r.program ? ` · ${esc(r.program)}` : ""}</span><strong>${esc(r.account)}</strong><p class="subtext"><span class="${sign(value)}">${entries.length ? signed(value) : "—"}</span> · 账本${metric} · ${entries.length} 笔</p>${deadlineLine(r)}${ruleDetails(r)}${r.mode && r.note ? `<p class="subtext account-note">${esc(r.note)}</p>` : ""}<div class="rule-foot"><span class="subtext">${snapshotCaption(r)}</span><button class="text-button" type="button" data-account="${esc(k)}">编辑规则 / 快照</button></div></article>`;
             })
             .join("")}</div>`
         : resultEmpty("添加你的第一个平台和账号，或导入一份交易账本。")
@@ -1105,6 +1179,14 @@ function render() {
   $("page-title").textContent =
     route === "overview" ? "交易日志" : titles[route];
   $("filters").hidden = route === "economy" || route === "help";
+  $("stage-switch").hidden = $("filters").hidden;
+  for (const button of $("stage-switch").children) {
+    const { stage } = button.dataset;
+    button.setAttribute("aria-pressed", String($("stage").value === stage));
+    button.disabled = ![...data.trades, ...data.accounts].some(
+      (r) => r.stage === stage,
+    );
+  }
   document.body.classList.toggle("help-active", route === "help");
   $("export").disabled = rows.length === 0;
   $("updated").textContent = `${data.trades.length} 笔已存记录`;
@@ -1122,12 +1204,13 @@ function render() {
     return;
   }
   const calendarView = `<div class="dashboard-grid">${calendar(rows, metric)}${dayPanel(rows, metric)}</div>`;
-  const table = `<section class="panel"><div class="panel-head"><h2>${route === "trades" ? "已平仓交易" : "近期成交"}</h2>${route === "overview" ? '<a class="text-button" href="#trades">查看全部 →</a>' : ""}</div>${tradesTable(rows, metric, route === "trades" ? Infinity : 8)}</section>`;
+  const table = `<section class="panel"><div class="panel-head"><h2>${route === "trades" ? "已平仓交易" : "近期成交"}</h2><div class="detail-tools">${mergeButton(rows)}${route === "overview" ? '<a class="text-button" href="#trades">查看全部 →</a>' : ""}</div></div>${tradesTable(rows, metric, route === "trades" ? Infinity : 8)}</section>`;
   const welcome = `<section class="panel empty-workspace"><div><h2>开始记录你的交易</h2><p>导入成交，或先添加一个账号及其考核规则。</p><a class="text-button" href="#help/first-session">第一次使用指南 →</a></div><div><a href="#accounts" class="button secondary">添加账号</a><button type="button" class="button primary" data-open-import>导入 CSV</button></div></section>`;
   const view = {
     overview: () =>
       data.trades.length || data.accounts.length
         ? metricStrip(rows, metric) +
+          scorePanels(rows, chartRows(rows), metric, data.accounts, signed) +
           performance(rows, metric) +
           `<div class="review-layout"><div>${table}</div><div>${calendarView}</div></div>`
         : welcome + calendarView,
@@ -1135,6 +1218,7 @@ function render() {
     trades: () => table,
     accounts: () => accountsPage(rows),
     strategies: () => strategiesPage(rows, metric),
+    insights: () => insightsPage(rows, metric, reviewLists(), textTools),
     economy: economyPage,
   };
   $("content").innerHTML = view[route]();
@@ -1199,6 +1283,20 @@ function tradeRow(input) {
   r.group = String(input.group ?? "").slice(0, 120);
   r.note = String(input.note ?? "").slice(0, 2000);
   r.id = input.id ? requiredText(input.id, "记录 ID", 500) : "";
+  const fills = cleanFills(input.fills);
+  if (fills) r.fills = fills;
+  const at = fills
+    ? [fills[0][0], fills.at(-1)[0]]
+    : Array.isArray(input.at) && input.at.every(Number.isFinite)
+      ? input.at
+      : timesFromNote(r);
+  if (at) r.at = at;
+  if (input.ex && typeof input.ex === "object") r.ex = input.ex;
+  if (input.review && typeof input.review === "object")
+    r.review = {
+      mistakes: [].concat(input.review.mistakes ?? []).map(String),
+      rules: [].concat(input.review.rules ?? []).map(String),
+    };
   return r;
 }
 function parseCSV(text) {
@@ -1239,7 +1337,19 @@ function parseCSV(text) {
 async function importTrades(file) {
   if (!file || file.size > 8_000_000)
     throw new Error("请选择不超过 8 MB 的 CSV");
-  const [keys, ...rows] = parseCSV((await file.text()).replace(/^\uFEFF/, ""));
+  const text = (await file.text()).replace(/^\uFEFF/, "");
+  if (text.trim() === "undefined")
+    throw new Error("这份报表是空的：在 Tradovate 先点 Go 再下载");
+  let table = isVolumetrica(text)
+    ? volumetricaRows(text, data.accounts, data.trades)
+    : parseCSV(text);
+  if (isTradovateFills(table[0]))
+    table = tradovateRows(table, data.accounts, data.trades);
+  else if (otherTradovateReport(table[0]))
+    throw new Error(
+      `这是 Tradovate 的 ${otherTradovateReport(table[0])} 报表，请改用 Fills 标签页：先点 Go，再下载 CSV`,
+    );
+  const [keys, ...rows] = table;
   const columns = keys?.map((v) => v.trim().toLowerCase());
   const required = [
     "date",
@@ -1272,6 +1382,7 @@ async function importTrades(file) {
   const duplicates = new Map(),
     next = new Map(data.trades.map((r) => [r.id, r]));
   for (const r of parsed) {
+    if (!next.has(r.id) && otherSourceHas(r, data.trades)) continue;
     if (!r.id) {
       const identity = JSON.stringify([
         r.platform,
@@ -1297,6 +1408,24 @@ async function importTrades(file) {
       r.id = `csv-${Array.from(new Uint8Array(bytes), (x) => x.toString(16).padStart(2, "0")).join("")}-${repeat}`;
     }
     if (!next.has(r.id)) next.set(r.id, r);
+    else if (r.id.startsWith("tv-") && r.net !== null)
+      // a Fills report read again only refreshes the net; notes and strategy stay as edited
+      next.set(r.id, {
+        ...next.get(r.id),
+        net: r.net,
+        ...(r.fills && { fills: r.fills, at: r.at }),
+      });
+    else if (
+      r.id.startsWith("nt-") &&
+      r.net !== null &&
+      next.get(r.id).net == null
+    )
+      // synced before the commission was known: fill in the net only
+      next.set(r.id, {
+        ...next.get(r.id),
+        net: r.net,
+        note: next.get(r.id).note?.replace(" · 未含手续费", ""),
+      });
     else if (
       JSON.stringify(next.get(r.id)) !== JSON.stringify(r) &&
       r.id.startsWith("manual-")
@@ -1305,6 +1434,7 @@ async function importTrades(file) {
   }
   const added = next.size - data.trades.length;
   save({ ...data, trades: [...next.values()] });
+  void measureTrades();
   return added;
 }
 function download(name, fields, rows) {
@@ -1354,7 +1484,8 @@ async function mergeBackup(file) {
   for (const raw of incoming.accounts) {
     const r = accountRow(raw);
     const key = accountKey(r);
-    if (!accounts.has(key)) accounts.set(key, r);
+    if (incoming.replaceAccounts === true || !accounts.has(key))
+      accounts.set(key, r);
   }
   for (const raw of incoming.events) {
     const r = eventRow(raw);
@@ -1369,6 +1500,8 @@ async function mergeBackup(file) {
     data.accounts.length -
     data.events.length;
   save({
+    ...data,
+    reviewLists: data.reviewLists ?? incoming.reviewLists,
     version: 1,
     trades: [...trades.values()],
     accounts: [...accounts.values()],
@@ -1405,6 +1538,7 @@ function accountRow(input) {
       throw new Error("账号规则金额不能为负数");
   }
   if (r.size === null || r.size <= 0) throw new Error("请填写账户规模");
+  if (input.deadline && validDay(input.deadline)) r.deadline = input.deadline;
   return { ...r, ...normalizeRuleFields(input, r) };
 }
 function eventRow(raw) {
@@ -1424,7 +1558,33 @@ function eventRow(raw) {
 }
 
 let inspectedMetric;
+let inspectedDay;
 const closeDetail = `<button class="icon-button" data-close type="button" aria-label="关闭">${icon("close")}</button>`;
+function showDay(date) {
+  const rows = visibleTrades.filter((r) => r.date === date);
+  const metric = modeLabel(visibleTrades);
+  const total = sum(rows, metric);
+  inspectedMetric = null;
+  inspectedDay = date;
+  $("trade-detail").innerHTML =
+    `<div class="dialog-head"><h2 id="trade-title">${date}</h2>${closeDetail}</div><div class="drawer-overview"><strong class="drawer-pnl number ${sign(total)}">${rows.length ? signed(total) : "—"}</strong><p class="subtext">${metric} · ${rows.length} 笔成交 · ${copyGroups(rows).length} 次进场</p></div><div class="panel-head"><h3>当天交易</h3>${mergeButton(rows)}</div>${rows.length ? dayTradeList(rows, metric) : resultEmpty("当前范围暂无成交")}`;
+  closeTradeChart();
+  $("trade-dialog").classList.remove("with-chart", "chart-full");
+  if (!$("trade-dialog").open) $("trade-dialog").showModal();
+}
+// redraws the page and an open day drawer after copied trades were merged or opened
+function refreshLists(button, selector) {
+  const inDrawer = $("trade-dialog").contains(button);
+  const top = $("trade-dialog").scrollTop;
+  render();
+  if (inDrawer && inspectedDay) {
+    showDay(inspectedDay);
+    $("trade-dialog").scrollTop = top;
+  }
+  (inDrawer ? $("trade-detail") : $("content"))
+    .querySelector(selector)
+    ?.focus({ preventScroll: true });
+}
 function showMetric(key) {
   const rows = visibleTrades;
   const metric = modeLabel(rows);
@@ -1478,9 +1638,10 @@ function showMetric(key) {
   };
   const [label, value, facts] = metrics[key];
   inspectedMetric = key;
+  inspectedDay = null;
   const list = rows.length
     ? `<div class="day-trades">${[...rows]
-        .sort((a, b) => b.date.localeCompare(a.date))
+        .sort(newestFirst)
         .slice(0, 8)
         .map(
           (r) =>
@@ -1490,8 +1651,47 @@ function showMetric(key) {
     : resultEmpty("当前范围暂无成交");
   $("trade-detail").innerHTML =
     `<div class="dialog-head"><h2 id="trade-title">${label}</h2>${closeDetail}</div><div class="drawer-overview"><strong class="drawer-pnl number">${value}</strong><p class="subtext">当前筛选范围 · ${metric}</p><div class="fact-list">${facts.map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join("")}</div></div><div class="panel-head"><h3>近期成交</h3></div>${list}${rows.length > 8 ? '<a class="text-button drawer-all" data-close-detail href="#trades">查看全部 →</a>' : ""}`;
+  closeTradeChart();
+  $("trade-dialog").classList.remove("with-chart", "chart-full");
   if (!$("trade-dialog").open) $("trade-dialog").showModal();
   else $("trade-detail").querySelector("button").focus();
+}
+const FULL_KEY = "sj-journal.detail-full";
+function setDetailFull(full) {
+  $("trade-dialog").classList.toggle("chart-full", full);
+  const button = $("trade-detail").querySelector("[data-detail-full]");
+  if (button) button.textContent = full ? "⇥ 侧边" : "⛶ 全屏";
+}
+const reviewLists = () => ({ ...defaultLists, ...data.reviewLists });
+const textTools = { esc, usd, signed, sign };
+// Fills in excursions for trades that have none yet; quiet when no local bars are available.
+let measuring = false;
+let measureAgain = false;
+async function measureTrades() {
+  if (demoMode) return;
+  if (measuring) {
+    measureAgain = true;
+    return;
+  }
+  measuring = true;
+  measureAgain = false;
+  try {
+    const found = await loadExcursions(data.trades);
+    if (!found.size) return;
+    save({
+      ...data,
+      trades: data.trades.map((r) =>
+        found.has(r.id) ? { ...r, ex: found.get(r.id) } : r,
+      ),
+    });
+    if (location.hash === "#insights" && !$("review-lists")?.closest("[open]"))
+      render();
+  } catch {
+    // server without bars: the rest of the page works
+  } finally {
+    measuring = false;
+    if (measureAgain) void measureTrades();
+  }
 }
 function showTrade(id) {
   const r = data.trades.find((x) => x.id === id);
@@ -1509,29 +1709,43 @@ function showTrade(id) {
     ["出场价", r.exit],
   ];
   $("trade-detail").innerHTML =
-    `<form id="note-form"><div class="dialog-head"><h2 id="trade-title">${esc(r.signal)}</h2>${closeDetail}</div>${inspectedMetric ? '<button class="text-button drawer-back" data-metric-back type="button">← 返回指标明细</button>' : ""}<div class="drawer-overview"><span class="subtext">${esc(r.instrument)} · ${directions[r.side]} · ${r.quantity} 手</span><div class="drawer-pnl number ${sign(cents(r.net ?? r.gross))}">${signed(cents(r.net ?? r.gross))}</div><span class="subtext">${r.net == null ? "毛盈亏 · 费用待核实" : "净盈亏"}</span></div><div class="detail-grid">${fields.map(([k, v]) => `<div><small>${k}</small>${esc(v ?? "—")}</div>`).join("")}</div><label>复盘备注<textarea name="note" maxlength="2000">${esc(r.note)}</textarea></label><p class="field-error" role="alert" id="note-error"></p><div class="dialog-actions"><button class="button primary" type="submit">保存备注</button></div></form>`;
+    `<form id="note-form"><div class="dialog-head"><h2 id="trade-title">${esc(r.signal)}</h2><div class="detail-tools"><button type="button" class="button secondary" data-detail-full></button>${closeDetail}</div></div>${inspectedMetric || inspectedDay ? `<button class="text-button drawer-back" data-metric-back type="button">← ${inspectedDay ? "返回当天交易" : "返回指标明细"}</button>` : ""}<div class="drawer-overview"><span class="subtext">${esc(r.instrument)} · ${directions[r.side]} · ${r.quantity} 手</span><div class="drawer-pnl number ${sign(cents(r.net ?? r.gross))}">${signed(cents(r.net ?? r.gross))}</div><span class="subtext">${r.net == null ? "毛盈亏 · 费用待核实" : "净盈亏"}</span></div>${tradeChartMarkup(r)}<div class="detail-grid">${fields.map(([k, v]) => `<div><small>${k}</small>${esc(v ?? "—")}</div>`).join("")}</div>${reviewFields(r, reviewLists(), sameDecision(id, data.trades).length, textTools)}<label class="note-field">复盘备注<textarea name="note" maxlength="2000">${esc(r.note)}</textarea></label><p class="field-error" role="alert" id="note-error"></p><div class="dialog-actions"><button class="button primary" type="submit">保存复盘</button></div></form>`;
   const releases = document.createElement("div");
   releases.id = "drawer-macro";
   releases.dataset.date = r.date;
-  $("note-form").querySelector("label").before(releases);
+  $("note-form").querySelector(".trade-review").before(releases);
   renderDayReleases(releases, r.date);
   void loadCalendar(r.date.slice(0, 7));
   $("note-form").addEventListener("submit", (e) => {
     e.preventDefault();
     try {
-      const note = new FormData(e.target).get("note");
+      const form = new FormData(e.target);
+      const note = form.get("note");
+      const mistakes = form.getAll("mistakes");
+      const rules = form.getAll("rules");
+      const review =
+        mistakes.length || rules.length ? { mistakes, rules } : undefined;
+      const same = new Set(sameDecision(id, data.trades));
       save({
         ...data,
-        trades: data.trades.map((t) => (t.id === id ? { ...t, note } : t)),
+        trades: data.trades.map((t) =>
+          same.has(t.id)
+            ? { ...t, review, ...(t.id === id && { note }) }
+            : t,
+        ),
       });
       $("trade-dialog").close();
-      toast("备注已保存");
+      if (location.hash === "#insights") render();
+      toast("复盘已保存");
     } catch {
       $("note-error").textContent = "备注未保存，请检查浏览器存储。";
     }
   });
+  $("trade-dialog").classList.toggle("with-chart", Boolean(r.at));
+  setDetailFull(localStorage.getItem(FULL_KEY) === "1");
   if (!$("trade-dialog").open) $("trade-dialog").showModal();
-  else $("trade-detail").querySelector("[data-metric-back]").focus();
+  else $("trade-detail").querySelector("[data-metric-back]")?.focus();
+  mountTradeChart(r);
 }
 function openEntry() {
   const form = $("entry-form");
@@ -1578,6 +1792,7 @@ function openAccount(key, draft) {
       "equity",
       "floor",
       "dayStart",
+      "deadline",
     ])
       if (r[name] != null) form.elements[name].value = r[name];
   prepareRulesForm(form, r);
@@ -1673,7 +1888,14 @@ async function applySnapshotFile(file, manual) {
       unmatched++;
       continue;
     }
-    const snapshot = validatedSnapshot({ ...row, source: "file" });
+    // A field missing from the file keeps the saved value; an explicit null clears it. This lets a
+    // live feed (NinjaTrader) send only balance and equity without wiping the panel floor, peaks
+    // or payout counts entered by hand.
+    const snapshot = validatedSnapshot({
+      ...(prior.snapshot ?? {}),
+      ...row,
+      source: "file",
+    });
     if (!snapshot.at || Date.parse(snapshot.at) > Date.now() + 300_000)
       throw new Error("快照需要有效的观测时间");
     if (Date.parse(prior.snapshot?.at ?? "") >= Date.parse(snapshot.at))
@@ -1681,12 +1903,29 @@ async function applySnapshotFile(file, manual) {
     if (changes.has(key))
       throw new Error("一个文件中同一账号和阶段只能有一份快照");
     const observed = Object.fromEntries(
-      ["equity", "floor", "dayStart"].map((field) => [
-        field,
-        optionalMoney(row[field], field),
-      ]),
+      ["equity", "floor", "dayStart"]
+        .filter((field) => Object.hasOwn(row, field))
+        .map((field) => [field, optionalMoney(row[field], field)]),
     );
-    if (observed.equity === null && snapshot.balance === null)
+    // the highest equity the feed saw only ever raises a saved intraday peak
+    const high = optionalMoney(row.observedHigh, "observedHigh");
+    if (
+      high !== null &&
+      snapshot.intradayPeak !== null &&
+      high > snapshot.intradayPeak
+    )
+      snapshot.intradayPeak = high;
+    // the balance a new session starts with is the last closing balance
+    if (
+      observed.dayStart != null &&
+      snapshot.eodPeak !== null &&
+      observed.dayStart > snapshot.eodPeak
+    )
+      snapshot.eodPeak = observed.dayStart;
+    const equity = Object.hasOwn(observed, "equity")
+      ? observed.equity
+      : (prior.equity ?? null);
+    if (equity === null && snapshot.balance === null)
       throw new Error("快照至少需要当前净值或已实现余额");
     changes.set(key, { ...prior, ...observed, snapshot });
   }
@@ -1758,6 +1997,204 @@ $("account-snapshot-file").addEventListener("change", async (e) => {
     toast(error.message);
   }
 });
+// NinjaTrader sync folder: the ClaudeJournalExporter add-on writes sj-trades.csv (closed trades
+// with stable ids, so re-reading only adds new ones) and sj-account-snapshot.json into one folder.
+// The folder handle is kept in IndexedDB; after a reload the browser may ask for read access
+// again, which needs one click on the header chip.
+const SYNC_TRADES = "sj-trades.csv";
+const SYNC_SNAPSHOT = "sj-account-snapshot.json";
+let syncDir = null;
+let syncPending = null;
+let syncBusy = false;
+let syncTradesText = null;
+let syncAdded = 0;
+let syncErrors = 0;
+let syncStatus = "";
+function syncStore(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("sj-journal-files", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("handles");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        const tx = db.transaction("handles", mode);
+        const request = action(tx.objectStore("handles"));
+        tx.oncomplete = () => {
+          db.close();
+          resolve(request.result);
+        };
+        tx.onerror = tx.onabort = () => {
+          db.close();
+          reject(tx.error);
+        };
+      } catch (error) {
+        db.close();
+        reject(error);
+      }
+    };
+  });
+}
+function updateSyncUi() {
+  const supported =
+    typeof window.showDirectoryPicker === "function" && !demoMode;
+  $("sync-box").hidden = !supported;
+  const chip = $("sync-chip");
+  chip.hidden = !supported || (!syncDir && !syncPending);
+  // one failed read can be the add-on replacing the file; two in a row are shown
+  const failing = syncDir && syncErrors > 1;
+  chip.textContent = failing
+    ? "⚠ NT 同步出错"
+    : syncDir
+      ? "● NT 同步中"
+      : "恢复 NT 同步";
+  chip.classList.toggle("pending", !syncDir || failing);
+  chip.title = syncStatus;
+  $("sync-folder").textContent = syncDir
+    ? "停止同步"
+    : syncPending
+      ? "恢复同步"
+      : "选择同步文件夹";
+  $("sync-status").textContent =
+    syncStatus || "还没有选择文件夹。插件默认写在 文档\\sj-journal-sync。";
+}
+async function syncFile(dir, name) {
+  try {
+    return await (await dir.getFileHandle(name)).getFile();
+  } catch (error) {
+    if (error.name === "NotFoundError") return null;
+    throw error;
+  }
+}
+async function followSyncFolder() {
+  if (!syncDir || syncBusy || document.visibilityState === "hidden") return;
+  const dir = syncDir;
+  syncBusy = true;
+  try {
+    const trades = await syncFile(dir, SYNC_TRADES);
+    const snapshot = await syncFile(dir, SYNC_SNAPSHOT);
+    if (dir !== syncDir) return;
+    if (!trades && !snapshot)
+      throw new Error(`文件夹里没有 ${SYNC_TRADES}，请确认插件在运行`);
+    const noNet = () => data.trades.filter((r) => r.net == null).length;
+    const before = noNet();
+    let added = 0;
+    if (trades) {
+      const text = await trades.text();
+      if (text !== syncTradesText) {
+        // a header-only file means no closed trade yet
+        if (text.replace(/^﻿/, "").trim().split(/\r?\n/).length > 1)
+          added = await importTrades(trades);
+        syncTradesText = text;
+        // drawn before the next steps, so an error there cannot hide saved trades
+        syncAdded += added;
+        if (added || noNet() < before) commit();
+        if (added) toast(`NinjaTrader 同步：新增 ${added} 笔成交`);
+      }
+    }
+    if (snapshot) await applySnapshotFile(snapshot, false);
+    // scaled trades need their single fills for the excursion estimate
+    if (data.trades.some((r) => /^nt-/.test(r.id) && !r.fills)) {
+      const log = await syncFile(dir, "executions.csv");
+      const parts = log ? executionFills(await log.text()) : new Map();
+      if (data.trades.some((r) => !r.fills && parts.has(r.id))) {
+        save({
+          ...data,
+          trades: data.trades.map((r) => {
+            const fills = !r.fills && parts.get(r.id);
+            return fills
+              ? { ...r, fills, at: [fills[0][0], fills.at(-1)[0]], ex: undefined }
+              : r;
+          }),
+        });
+        void measureTrades();
+      }
+    }
+    syncErrors = 0;
+    const time = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+    syncStatus = `同步中 · ${time} 已读取 · 本次打开新增 ${syncAdded} 笔${trades ? "" : " · 还没有成交文件"}`;
+  } catch (error) {
+    if (error.name === "NotAllowedError") {
+      syncPending = syncDir;
+      syncDir = null;
+      syncStatus = "浏览器收回了文件夹读取权限，点「恢复 NT 同步」";
+    } else {
+      syncErrors++;
+      syncStatus = `同步出错 · ${error.message}`;
+    }
+  } finally {
+    syncBusy = false;
+    updateSyncUi();
+  }
+}
+async function toggleSyncFolder() {
+  if (syncDir) {
+    syncDir = null;
+    syncPending = null;
+    syncTradesText = null;
+    syncStatus = "已停止同步 · 已导入的成交保留在账本中";
+    updateSyncUi();
+    try {
+      await syncStore("readwrite", (store) => store.delete("nt"));
+    } catch {
+      // nothing stored
+    }
+    return;
+  }
+  try {
+    let dir = syncPending;
+    if (dir) {
+      if ((await dir.requestPermission({ mode: "read" })) !== "granted")
+        throw new Error("没有获得同步文件夹的读取权限");
+    } else {
+      dir = await window.showDirectoryPicker({
+        id: "sj-journal-sync",
+        mode: "read",
+      });
+      try {
+        await syncStore("readwrite", (store) => store.put(dir, "nt"));
+      } catch {
+        // without IndexedDB the folder is followed until the page reloads
+      }
+    }
+    syncPending = null;
+    syncDir = dir;
+    syncTradesText = null;
+    syncErrors = 0;
+    syncStatus = `同步中 · 文件夹 ${dir.name}`;
+    updateSyncUi();
+    await followSyncFolder();
+  } catch (error) {
+    if (error.name !== "AbortError") toast(error.message);
+  }
+}
+async function restoreSyncFolder() {
+  updateSyncUi();
+  if ($("sync-box").hidden) return;
+  try {
+    const dir = await syncStore("readonly", (store) => store.get("nt"));
+    if (!dir) return;
+    if ((await dir.queryPermission({ mode: "read" })) === "granted") {
+      syncDir = dir;
+      syncStatus = `同步中 · 文件夹 ${dir.name}`;
+    } else {
+      syncPending = dir;
+      syncStatus = "刷新后需要重新允许读取同步文件夹";
+    }
+    updateSyncUi();
+    await followSyncFolder();
+  } catch {
+    // storage unavailable: manual import still works
+  }
+}
+$("sync-folder").addEventListener("click", () => void toggleSyncFolder());
+$("sync-chip").addEventListener("click", () => {
+  if (syncPending) void toggleSyncFolder();
+  else openImport();
+});
+setInterval(followSyncFolder, 5000);
+document.addEventListener("visibilitychange", followSyncFolder);
+void restoreSyncFolder();
 $("account-form").addEventListener("input", previewAccount);
 $("account-form").addEventListener("change", (e) => {
   if (e.target.name === "ruleId") {
@@ -1770,10 +2207,94 @@ function commit() {
   filters();
   render();
 }
+// Another tab saved the ledger: take it over, or this tab would later write its old copy back.
+window.addEventListener("storage", (e) => {
+  if (e.key !== STORAGE || !e.newValue) return;
+  try {
+    const stored = JSON.parse(e.newValue);
+    if (stored?.version !== 1) return;
+    data = stored;
+  } catch {
+    return;
+  }
+  if (!document.querySelector("dialog[open]")) commit();
+});
 $("filters").addEventListener("submit", (e) => e.preventDefault());
 $("filters").addEventListener("change", (e) => {
   if (e.target.id === "platform" || e.target.id === "account") filters();
   $("custom-range").hidden = $("range").value !== "custom";
+  render();
+});
+document.addEventListener("submit", (e) => {
+  if (e.target.id !== "review-lists") return;
+  e.preventDefault();
+  const form = new FormData(e.target);
+  const lines = (name) => [
+    ...new Set(
+      form
+        .get(name)
+        .split("\n")
+        .map((line) => line.trim().slice(0, 40))
+        .filter(Boolean),
+    ),
+  ];
+  save({
+    ...data,
+    reviewLists: { mistakes: lines("mistakes"), rules: lines("rules") },
+  });
+  render();
+  toast("清单已保存");
+});
+// trades imported before entry times were stored keep them in the note
+if (!demoMode && data.trades.some((r) => !r.at && timesFromNote(r)))
+  save({
+    ...data,
+    trades: data.trades.map((r) => {
+      const at = r.at ?? timesFromNote(r);
+      return at ? { ...r, at } : r;
+    }),
+  });
+void measureTrades();
+// A click that starts and ends on the dimmed page closes the drawer.
+let pressedOutside = false;
+const outside = (e) =>
+  e.target === $("trade-dialog") &&
+  e.clientX < $("trade-dialog").getBoundingClientRect().left;
+$("trade-dialog").addEventListener("pointerdown", (e) => {
+  pressedOutside = outside(e);
+});
+$("trade-dialog").addEventListener("click", (e) => {
+  if (!pressedOutside || !outside(e)) return;
+  const form = $("note-form");
+  const changed =
+    form &&
+    [...form.elements].some((field) =>
+      field.type === "checkbox"
+        ? field.checked !== field.defaultChecked
+        : field.type === "textarea" && field.value !== field.defaultValue,
+    );
+  if (changed && !confirm("复盘还没有保存，确定关闭吗？")) return;
+  $("trade-dialog").close();
+});
+$("trade-dialog").addEventListener("close", (e) => {
+  // the event arrives late: another trade may already be open
+  if (!e.target.open) closeTradeChart();
+});
+// One click shows only evaluation or only funded accounts; clicking the active one shows all.
+$("stage-switch").addEventListener("click", (e) => {
+  const stage = e.target.closest("button")?.dataset.stage;
+  if (!stage) return;
+  const next = $("stage").value === stage ? "" : stage;
+  // a platform or account that has nothing in the chosen stage would leave an empty page
+  const kept = [...data.trades, ...data.accounts].filter(
+    (r) => !next || r.stage === next,
+  );
+  if (!kept.some((r) => r.platform === $("platform").value))
+    $("platform").value = "";
+  if (!kept.some((r) => packKey(r.platform, r.account) === $("account").value))
+    $("account").value = "";
+  filters();
+  $("stage").value = next;
   render();
 });
 $("reset-filters").addEventListener("click", () => {
@@ -1819,7 +2340,17 @@ $("import-form").addEventListener("submit", async (e) => {
   submit.disabled = true;
   $("import-error").textContent = "";
   try {
-    const added = await importTrades($("import-file").files[0]);
+    let added = 0;
+    const files = [...$("import-file").files];
+    for (const file of files)
+      try {
+        added += await importTrades(file);
+      } catch (error) {
+        if (added) commit();
+        throw files.length > 1
+          ? new Error(`${file.name}：${error.message}`)
+          : error;
+      }
     selectedDay = data.trades
       .map((r) => r.date)
       .sort()
@@ -1924,7 +2455,14 @@ $("content").addEventListener("input", (e) => {
 });
 document.addEventListener("click", (e) => {
   if (e.target.closest("[data-close-detail]")) $("trade-dialog").close();
-  const a = e.target.closest("button");
+  // anywhere in a trade row opens that trade, unless text is being selected
+  const a =
+    e.target.closest("button") ??
+    (String(getSelection())
+      ? null
+      : e.target
+          .closest(".trades-table tbody tr")
+          ?.querySelector("[data-trade], [data-copies]"));
   if (!a) return;
   if (a.hasAttribute("data-snap-upload")) $("account-snapshot-file").click();
   if (a.hasAttribute("data-open-rule-library"))
@@ -1971,15 +2509,35 @@ document.addEventListener("click", (e) => {
     openAccount(a.dataset.account);
   if (a.dataset.trade) showTrade(a.dataset.trade);
   if (a.dataset.metric) showMetric(a.dataset.metric);
-  if (a.hasAttribute("data-metric-back") && inspectedMetric)
-    showMetric(inspectedMetric);
+  if (a.hasAttribute("data-metric-back")) {
+    if (inspectedDay) showDay(inspectedDay);
+    else if (inspectedMetric) showMetric(inspectedMetric);
+  }
+  if (a.hasAttribute("data-merge")) {
+    mergeCopies = !mergeCopies;
+    localStorage.setItem(MERGE_KEY, mergeCopies ? "1" : "0");
+    openCopies.clear();
+    refreshLists(a, "[data-merge]");
+  }
+  if (a.dataset.copies) {
+    const { copies } = a.dataset;
+    if (!openCopies.delete(copies)) openCopies.add(copies);
+    refreshLists(a, `[data-copies="${CSS.escape(copies)}"]`);
+  }
   if (a.dataset.day) {
     selectedDay = a.dataset.day;
     render();
     document
       .querySelector(`[data-day="${selectedDay}"]`)
       ?.focus({ preventScroll: true });
+    if (visibleTrades.some((r) => r.date === selectedDay)) showDay(selectedDay);
   }
+  if (a.hasAttribute("data-detail-full")) {
+    const full = !$("trade-dialog").classList.contains("chart-full");
+    localStorage.setItem(FULL_KEY, full ? "1" : "0");
+    setDetailFull(full);
+  }
+  if (a.dataset.chartDay) reviewChartDate(a.dataset.chartDay);
   if (a.dataset.signal) {
     $("signal").value = a.dataset.signal;
     location.hash = "trades";
@@ -1994,7 +2552,7 @@ document.addEventListener("click", (e) => {
   }
 });
 $("trade-dialog").addEventListener("close", () => {
-  if (!$("trade-dialog").open) inspectedMetric = null;
+  if (!$("trade-dialog").open) inspectedMetric = inspectedDay = null;
 });
 $("account-picker-open").addEventListener("click", () => {
   $("account-query").value = "";

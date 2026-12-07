@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { barsPayload, chartPayload } from "../server/bars.mjs";
 import { calendarPayload } from "../server/calendar.mjs";
 import { readOfficialRuleDocument } from "../server/rule-documents.mjs";
 
@@ -28,6 +29,28 @@ createServer(async (req, res) => {
       "content-type": "application/json",
     });
     res.end(JSON.stringify(data));
+    return;
+  }
+  if (url.pathname === "/api/bars") {
+    const { status, body } = await barsPayload(
+      url.searchParams.get("symbol") ?? "",
+      url.searchParams.get("ranges") ?? "",
+    );
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+    return;
+  }
+  if (url.pathname === "/api/chart") {
+    const get = (key) => url.searchParams.get(key) ?? "";
+    const { status, body } = await chartPayload(
+      get("symbol"),
+      get("tf"),
+      Number(get("from")),
+      Number(get("to")),
+      Number(get("price")),
+    ).catch(() => ({ status: 404, body: { error: "No local bars" } }));
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
     return;
   }
   if (url.pathname === "/api/rule-document") {

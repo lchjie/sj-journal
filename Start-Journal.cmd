@@ -8,3 +8,4 @@ if errorlevel 1 (
 )
 echo SJ Journal: http://127.0.0.1:8765
 node --use-env-proxy scripts/preview.mjs
+if errorlevel 1 pause
