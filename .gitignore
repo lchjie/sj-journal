@@ -8,3 +8,5 @@ node_modules/
 data/
 .openai/local/
 dist/server/
+# trades and account numbers written by the NinjaTrader add-ons
+sj-journal-sync/

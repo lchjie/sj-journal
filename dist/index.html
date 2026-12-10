@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="studio.css?v=readability" />
     <link rel="stylesheet" href="accounts.css" />
     <link rel="stylesheet" href="help.css" />
+    <link rel="stylesheet" href="screen.css" />
   </head>
   <body>
     <svg
@@ -189,7 +190,7 @@
             >
               <button type="button" data-stage="Challenge">考核账号</button
               ><button type="button" data-stage="Funded">出金账号</button>
-            </div>            <a class="example-link" id="example-link" href="?demo#overview"
+            </div>            <a class="example-link" id="example-link" href="?demo#overview" hidden
               >查看示例</a
             >
             <div class="session-zone">
@@ -273,6 +274,12 @@
           <code>trades_list_*.csv</code>、Tradovate 的 <code>Fills.csv</code>
           （可一次选多个）。其他明细可填入通用模板。
           <a class="text-button" href="#help/import-csv">查看 CSV 导入教程 →</a>
+        </p>
+        <p class="tidy-line">
+          <label
+            ><input type="checkbox" id="tidy-downloads" />
+            导入后把「下载」里的原文件移到 文档\SJ Journal 导入</label
+          >
         </p>
         <p class="field-error" id="import-error" role="alert"></p>
         <div class="dialog-actions">

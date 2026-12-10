@@ -198,6 +198,7 @@ try {
   data = { version: 1, trades: [], accounts: [], events: [] };
 }
 if (demoMode) {
+  $("example-link").hidden = false;
   $("example-link").textContent = "示例 · 返回工作区";
   $("example-link").classList.add("sample");
   $("example-link").href = "./#overview";
@@ -985,7 +986,7 @@ function accountsPage(rows) {
               const entries = rows.filter((t) => accountKey(t) === k),
                 metric = modeLabel(entries),
                 value = sum(entries, metric);
-              return `<article class="account-card"><span class="subtext">${esc(r.platform)} · ${phases[r.stage] ?? r.stage}${r.program ? ` · ${esc(r.program)}` : ""}</span><strong>${esc(r.account)}</strong><p class="subtext"><span class="${sign(value)}">${entries.length ? signed(value) : "—"}</span> · 账本${metric} · ${entries.length} 笔</p>${deadlineLine(r)}${ruleDetails(r)}${r.mode && r.note ? `<p class="subtext account-note">${esc(r.note)}</p>` : ""}<div class="rule-foot"><span class="subtext">${snapshotCaption(r)}</span><button class="text-button" type="button" data-account="${esc(k)}">编辑规则 / 快照</button></div></article>`;
+              return `<article class="account-card" data-account-view="${esc(k)}"><span class="subtext">${esc(r.platform)} · ${phases[r.stage] ?? r.stage}${r.program ? ` · ${esc(r.program)}` : ""}</span><strong>${esc(r.account)}</strong><p class="subtext"><span class="${sign(value)}">${entries.length ? signed(value) : "—"}</span> · 账本${metric} · ${entries.length} 笔</p>${deadlineLine(r)}${ruleDetails(r)}${r.mode && r.note ? `<p class="subtext account-note">${esc(r.note)}</p>` : ""}<div class="rule-foot"><span class="subtext">${snapshotCaption(r)}</span><button class="text-button" type="button" data-account-open="${esc(k)}">详情 →</button><button class="text-button" type="button" data-account="${esc(k)}">编辑规则 / 快照</button></div></article>`;
             })
             .join("")}</div>`
         : resultEmpty("添加你的第一个平台和账号，或导入一份交易账本。")
@@ -1334,6 +1335,42 @@ function parseCSV(text) {
   if (row.length || field) rows.push([...row, field]);
   return rows;
 }
+// Report files that were imported, with the folder they are sorted into afterwards.
+const importFolders = new WeakMap();
+const TIDY_KEY = "sj-journal.tidy-downloads";
+const tidyOn = () => localStorage.getItem(TIDY_KEY) !== "0";
+// Asks the local server to move the imported files out of Downloads (server/downloads.mjs).
+// It only moves a file that is in Downloads with the same name, size and content.
+async function tidyDownloads(list) {
+  if (!tidyOn() || !list.length) return 0;
+  try {
+    const files = await Promise.all(
+      list.map(async ([file, folder]) => ({
+        name: file.name,
+        size: file.size,
+        folder,
+        sha256: Array.from(
+          new Uint8Array(
+            await crypto.subtle.digest("SHA-256", await file.arrayBuffer()),
+          ),
+          (x) => x.toString(16).padStart(2, "0"),
+        ).join(""),
+      })),
+    );
+    const response = await fetch("/api/archive-downloads", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ files }),
+    });
+    if (!response.ok) return 0;
+    return (await response.json()).results.filter((r) => r.moved).length;
+  } catch {
+    // an older server without this API: the files simply stay where they are
+    return 0;
+  }
+}
+const tidyNote = (moved) =>
+  moved ? ` · ${moved} 个原文件已移到 文档\\SJ Journal 导入` : "";
 async function importTrades(file) {
   if (!file || file.size > 8_000_000)
     throw new Error("请选择不超过 8 MB 的 CSV");
@@ -1379,6 +1416,8 @@ async function importTrades(file) {
       throw new Error(`第 ${i + 2} 行：${error.message}`);
     }
   });
+  const platforms = new Set(parsed.map((r) => r.platform));
+  importFolders.set(file, platforms.size === 1 ? [...platforms][0] : "多个平台");
   const duplicates = new Map(),
     next = new Map(data.trades.map((r) => [r.id, r]));
   for (const r of parsed) {
@@ -1565,6 +1604,7 @@ function showDay(date) {
   const metric = modeLabel(visibleTrades);
   const total = sum(rows, metric);
   inspectedMetric = null;
+  inspectedAccount = null;
   inspectedDay = date;
   $("trade-detail").innerHTML =
     `<div class="dialog-head"><h2 id="trade-title">${date}</h2>${closeDetail}</div><div class="drawer-overview"><strong class="drawer-pnl number ${sign(total)}">${rows.length ? signed(total) : "—"}</strong><p class="subtext">${metric} · ${rows.length} 笔成交 · ${copyGroups(rows).length} 次进场</p></div><div class="panel-head"><h3>当天交易</h3>${mergeButton(rows)}</div>${rows.length ? dayTradeList(rows, metric) : resultEmpty("当前范围暂无成交")}`;
@@ -1572,13 +1612,201 @@ function showDay(date) {
   $("trade-dialog").classList.remove("with-chart", "chart-full");
   if (!$("trade-dialog").open) $("trade-dialog").showModal();
 }
+
+// ---- one account: rule progress, balance curve, statistics and its trades by day
+let inspectedAccount;
+const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const share = (value, max) =>
+  value == null || !max ? null : Math.max(0, value / max);
+// tone: "room" is good when much is left, "goal" fills up, "limit" is bad when it fills up
+function gauge(label, value, max, text, tone) {
+  const part = share(value, max);
+  const color =
+    part === null
+      ? ""
+      : tone === "room"
+        ? part < 0.25
+          ? "bad"
+          : part < 0.5
+            ? "warn"
+            : "good"
+        : tone === "limit"
+          ? part > 1
+            ? "bad"
+            : part > 0.85
+              ? "warn"
+              : "good"
+          : part >= 1
+            ? "good"
+            : "goal";
+  return `<div class="gauge ${color}"><div class="gauge-head"><span>${label}</span><strong class="number">${part === null ? "—" : `${Math.round((tone === "room" ? Math.min(1, part) : part) * 100)}%`}</strong></div><div class="gauge-track"><i style="width:${Math.min(1, part ?? 0) * 100}%"></i></div><small>${text}</small></div>`;
+}
+function accountGauges(profile, rows, metric) {
+  if (!profile?.mode)
+    return `<p class="subtext">这个账号还没有设置规则。点「编辑规则 / 快照」填写回撤、DLL 和目标后，这里会显示进度。</p>`;
+  const state = evaluateAccount(profile);
+  const { rules, risk } = state;
+  const snap = profile.snapshot ?? {};
+  const daily = [...stats(rows, metric).daily.values()];
+  const ledgerBest = daily.length ? Math.max(...daily) / 100 : null;
+  const out = [];
+  if (rules.drawdown)
+    out.push(
+      gauge(
+        "距 MLL 底线",
+        risk.available,
+        rules.drawdown,
+        risk.available == null
+          ? "需要当前余额或面板底线"
+          : `余 ${ruleMoney(risk.available)} · 底线 ${ruleMoney(risk.floor)} · 回撤参数 ${ruleMoney(rules.drawdown)}`,
+        "room",
+      ),
+    );
+  out.push(
+    rules.dll
+      ? gauge(
+          "今日亏损余量 DLL",
+          risk.dailyAvailable,
+          rules.dll,
+          risk.dailyAvailable == null
+            ? `DLL ${ruleMoney(rules.dll)} · 需要当天起始余额`
+            : `余 ${ruleMoney(risk.dailyAvailable)} / ${ruleMoney(rules.dll)}`,
+          "room",
+        )
+      : `<div class="gauge"><div class="gauge-head"><span>今日亏损余量 DLL</span><strong>—</strong></div><small>没有设置日亏损上限</small></div>`,
+  );
+  if (state.kind === "evaluation") {
+    if (state.required)
+      out.push(
+        gauge(
+          "考核目标",
+          state.profit,
+          state.required,
+          `已盈利 ${ruleMoney(state.profit)} / 需要 ${ruleMoney(state.required)} · 还差 ${ruleMoney(state.missing)}`,
+          "goal",
+        ),
+      );
+    if (rules.consistency != null && state.profit > 0) {
+      const best = snap.bestDay ?? ledgerBest;
+      const allowed = (state.profit * rules.consistency) / 100;
+      out.push(
+        gauge(
+          `一致性 · 最佳日上限 ${rules.consistency}%`,
+          best,
+          allowed,
+          `最佳日 ${ruleMoney(best)} / 上限 ${ruleMoney(allowed)}${snap.bestDay == null ? " · 按账本" : ""}`,
+          "limit",
+        ),
+      );
+    }
+    if (rules.minDays) {
+      const days = snap.tradingDays ?? daily.length;
+      out.push(
+        gauge(
+          "交易天数",
+          days,
+          rules.minDays,
+          `${days} / ${rules.minDays} 天${snap.tradingDays == null ? " · 按账本" : ""}`,
+          "goal",
+        ),
+      );
+    }
+  } else if (state.kind === "payout") {
+    const payout = rules.payout;
+    if (payout.days)
+      out.push(
+        gauge(
+          "出金合格日",
+          snap.eligibleDays,
+          payout.days,
+          snap.eligibleDays == null
+            ? "需要面板上的合格日数"
+            : `${snap.eligibleDays} / ${payout.days} 天${payout.daily ? ` · 每天净利 ≥ ${ruleMoney(payout.daily)}` : ""}`,
+          "goal",
+        ),
+      );
+    if (state.requiredCycle)
+      out.push(
+        gauge(
+          "本周期利润",
+          snap.cycleProfit,
+          state.requiredCycle,
+          `${ruleMoney(snap.cycleProfit)} / 需要 ${ruleMoney(state.requiredCycle)}`,
+          "goal",
+        ),
+      );
+    out.push(
+      `<div class="gauge"><div class="gauge-head"><span>可申请出金（估算）</span><strong class="number">${ruleMoney(state.payoutPossible ? state.maxRequest : state.potential)}</strong></div><small>${state.payoutPossible ? "条件已满足" : "条件达标后按当前余额"} · 按分成到账 ${ruleMoney(state.payoutPossible ? state.maxNet : state.potentialNet)}</small></div>`,
+    );
+  }
+  return `<div class="gauges">${out.join("")}</div>${risk.mismatch ? `<p class="rule-warning">按峰值计算的底线是 ${ruleMoney(risk.computed)}，当前用的是面板底线。</p>` : ""}`;
+}
+// cumulative ledger result per day, from the account size when it is known
+function accountCurve(profile, rows, metric) {
+  const days = [...stats(rows, metric).daily.entries()].sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
+  if (days.length < 2) return "";
+  const start = profile?.size ?? 0;
+  let running = start * 100;
+  const values = days.map(([, v]) => (running += v) / 100);
+  const state = profile?.mode ? evaluateAccount(profile) : null;
+  const lines = [];
+  if (state?.risk.floor != null) lines.push(["底线", state.risk.floor, "bad"]);
+  if (state?.kind === "evaluation" && state.required && profile.size)
+    lines.push(["目标", profile.size + state.required, "good"]);
+  const all = [...values, ...lines.map(([, v]) => v), start || values[0]];
+  const low = Math.min(...all);
+  const high = Math.max(...all);
+  const pad = (high - low || 1) * 0.08;
+  const y = (v) => 8 + ((high + pad - v) / (high - low + 2 * pad)) * 164;
+  const x = (i) => (i / (values.length - 1)) * 600;
+  const path = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const top = (v) => ((y(v) / 180) * 100).toFixed(1);
+  return `<div class="account-curve"><svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true"><path class="curve-fill" d="${path}L600,180L0,180Z"/><path class="curve-line" d="${path}"/>${lines.map(([, v, tone]) => `<line class="curve-${tone}" x1="0" x2="600" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`).join("")}</svg>${lines.map(([label, v, tone]) => `<span class="curve-label ${tone}" style="top:${top(v)}%">${label} ${ruleMoney(v)}</span>`).join("")}<div class="curve-axis"><span>${days[0][0]}</span><span>${profile?.size ? "账户规模加账本净盈亏" : "账本累计净盈亏"}</span><span>${days.at(-1)[0]}</span></div></div>`;
+}
+function showAccount(key) {
+  const rows = data.trades.filter((r) => accountKey(r) === key);
+  const profile =
+    data.accounts.find((r) => accountKey(r) === key) ?? rows[0] ?? null;
+  if (!profile) return;
+  const metric = modeLabel(rows);
+  const s = stats(rows, metric);
+  const days = [...s.daily.entries()];
+  const best = days.length ? Math.max(...days.map(([, v]) => v)) : null;
+  const worst = days.length ? Math.min(...days.map(([, v]) => v)) : null;
+  const now = rows.filter((r) => r.date === today());
+  const num = (label, value, color = "") =>
+    `<div><span>${label}</span><strong class="number ${color}">${value}</strong></div>`;
+  const byDay = Map.groupBy(rows, (r) => r.date);
+  const shown = [...byDay.keys()].sort().reverse().slice(0, 10);
+  inspectedMetric = null;
+  inspectedDay = null;
+  inspectedAccount = key;
+  $("trade-detail").innerHTML =
+    `<div class="dialog-head"><h2 id="trade-title">${esc(profile.account)}</h2><div class="detail-tools"><button type="button" class="button secondary" data-detail-full></button>${closeDetail}</div></div>
+    <p class="subtext">${esc(profile.platform)} · ${phases[profile.stage] ?? esc(profile.stage)}${profile.program ? ` · ${esc(profile.program)}` : ""}${profile.snapshot ? ` · ${snapshotCaption(profile)}` : ""}</p>${deadlineLine(profile)}
+    <div class="drawer-overview account-overview"><div><strong class="drawer-pnl number ${sign(s.total)}">${rows.length ? signed(s.total) : "—"}</strong><p class="subtext">账本${metric} · ${rows.length} 笔成交 · ${copyGroups(rows).length} 次进场</p></div><div><strong class="number ${sign(sum(now, metric))}">${now.length ? signed(sum(now, metric)) : "—"}</strong><p class="subtext">今天 · ${now.length} 笔</p></div>${profile.equity != null ? `<div><strong class="number">${ruleMoney(profile.equity)}</strong><p class="subtext">当前净值</p></div>` : ""}</div>
+    <div class="panel-head"><h3>规则进度</h3><button class="text-button" type="button" data-close-detail data-account="${esc(key)}">编辑规则 / 快照</button></div>${accountGauges(profile, rows, metric)}
+    ${accountCurve(profile, rows, metric)}
+    <div class="panel-head"><h3>统计</h3></div><div class="fact-list account-facts">${num("胜率", pct(s.rate))}${num("盈利因子", s.factor == null ? "—" : s.factor.toFixed(2))}${num("平均盈利", s.averageWin == null ? "—" : usd(s.averageWin), "positive")}${num("平均亏损", s.averageLoss == null ? "—" : usd(-s.averageLoss), "negative")}${num("最好交易日", best == null ? "—" : signed(best), sign(best ?? 0))}${num("最差交易日", worst == null ? "—" : signed(worst), sign(worst ?? 0))}${num("交易天数", `${days.length} 天`)}${num("盈利天数", `${days.filter(([, v]) => v > 0).length} 天`)}</div>
+    <div class="panel-head"><h3>每日成交</h3><div class="detail-tools">${mergeButton(rows)}<button class="text-button" type="button" data-account-trades="${esc(packKey(profile.platform, profile.account))}">查看全部 →</button></div></div>
+    ${shown.length ? shown.map((date) => { const list = byDay.get(date); const total = sum(list, metric); return `<section class="account-day"><div class="account-day-head"><button type="button" class="text-button" data-account-day="${date}">${date} ${WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]}</button><span class="subtext">${list.length} 笔</span><strong class="number ${sign(total)}">${signed(total)}</strong></div>${dayTradeList(list, metric)}</section>`; }).join("") : resultEmpty("这个账号还没有成交")}
+    ${byDay.size > shown.length ? `<p class="subtext">只显示最近 10 个交易日，其余在「逐笔成交」里。</p>` : ""}
+    ${profile.note ? `<p class="subtext account-note">${esc(profile.note)}</p>` : ""}`;
+  closeTradeChart();
+  $("trade-dialog").classList.remove("with-chart");
+  setDetailFull(localStorage.getItem(FULL_KEY) === "1");
+  if (!$("trade-dialog").open) $("trade-dialog").showModal();
+}
 // redraws the page and an open day drawer after copied trades were merged or opened
 function refreshLists(button, selector) {
   const inDrawer = $("trade-dialog").contains(button);
   const top = $("trade-dialog").scrollTop;
   render();
-  if (inDrawer && inspectedDay) {
-    showDay(inspectedDay);
+  if (inDrawer && (inspectedDay || inspectedAccount)) {
+    if (inspectedAccount) showAccount(inspectedAccount);
+    else showDay(inspectedDay);
     $("trade-dialog").scrollTop = top;
   }
   (inDrawer ? $("trade-detail") : $("content"))
@@ -1639,6 +1867,7 @@ function showMetric(key) {
   const [label, value, facts] = metrics[key];
   inspectedMetric = key;
   inspectedDay = null;
+  inspectedAccount = null;
   const list = rows.length
     ? `<div class="day-trades">${[...rows]
         .sort(newestFirst)
@@ -1709,7 +1938,7 @@ function showTrade(id) {
     ["出场价", r.exit],
   ];
   $("trade-detail").innerHTML =
-    `<form id="note-form"><div class="dialog-head"><h2 id="trade-title">${esc(r.signal)}</h2><div class="detail-tools"><button type="button" class="button secondary" data-detail-full></button>${closeDetail}</div></div>${inspectedMetric || inspectedDay ? `<button class="text-button drawer-back" data-metric-back type="button">← ${inspectedDay ? "返回当天交易" : "返回指标明细"}</button>` : ""}<div class="drawer-overview"><span class="subtext">${esc(r.instrument)} · ${directions[r.side]} · ${r.quantity} 手</span><div class="drawer-pnl number ${sign(cents(r.net ?? r.gross))}">${signed(cents(r.net ?? r.gross))}</div><span class="subtext">${r.net == null ? "毛盈亏 · 费用待核实" : "净盈亏"}</span></div>${tradeChartMarkup(r)}<div class="detail-grid">${fields.map(([k, v]) => `<div><small>${k}</small>${esc(v ?? "—")}</div>`).join("")}</div>${reviewFields(r, reviewLists(), sameDecision(id, data.trades).length, textTools)}<label class="note-field">复盘备注<textarea name="note" maxlength="2000">${esc(r.note)}</textarea></label><p class="field-error" role="alert" id="note-error"></p><div class="dialog-actions"><button class="button primary" type="submit">保存复盘</button></div></form>`;
+    `<form id="note-form"><div class="dialog-head"><h2 id="trade-title">${esc(r.signal)}</h2><div class="detail-tools"><button type="button" class="button secondary" data-detail-full></button>${closeDetail}</div></div>${inspectedMetric || inspectedDay || inspectedAccount ? `<button class="text-button drawer-back" data-metric-back type="button">← ${inspectedAccount ? "返回账号" : inspectedDay ? "返回当天交易" : "返回指标明细"}</button>` : ""}<div class="drawer-overview"><span class="subtext">${esc(r.instrument)} · ${directions[r.side]} · ${r.quantity} 手</span><div class="drawer-pnl number ${sign(cents(r.net ?? r.gross))}">${signed(cents(r.net ?? r.gross))}</div><span class="subtext">${r.net == null ? "毛盈亏 · 费用待核实" : "净盈亏"}</span></div>${tradeChartMarkup(r)}<div class="detail-grid">${fields.map(([k, v]) => `<div><small>${k}</small>${esc(v ?? "—")}</div>`).join("")}</div>${reviewFields(r, reviewLists(), sameDecision(id, data.trades).length, textTools)}<label class="note-field">复盘备注<textarea name="note" maxlength="2000">${esc(r.note)}</textarea></label><p class="field-error" role="alert" id="note-error"></p><div class="dialog-actions"><button class="button primary" type="submit">保存复盘</button></div></form>`;
   const releases = document.createElement("div");
   releases.id = "drawer-macro";
   releases.dataset.date = r.date;
@@ -1993,6 +2222,8 @@ $("account-snapshot-file").addEventListener("change", async (e) => {
   if (!file) return;
   try {
     await applySnapshotFile(file, true);
+    const moved = await tidyDownloads([[file, "账户快照"]]);
+    if (moved) toast(`${snapshotSyncStatus}${tidyNote(moved)}`);
   } catch (error) {
     toast(error.message);
   }
@@ -2318,10 +2549,11 @@ $("backup-download").addEventListener("click", () =>
 $("backup-restore").addEventListener("click", () => $("backup-file").click());
 $("backup-file").addEventListener("change", async (e) => {
   try {
-    const added = await mergeBackup(e.target.files[0]);
+    const file = e.target.files[0];
+    const added = await mergeBackup(file);
     $("import-dialog").close();
     commit();
-    toast(`备份已合并，新增 ${added} 条`);
+    toast(`备份已合并，新增 ${added} 条${tidyNote(await tidyDownloads([[file, "备份"]]))}`);
   } catch (error) {
     $("import-error").textContent = error.message;
   } finally {
@@ -2330,10 +2562,14 @@ $("backup-file").addEventListener("change", async (e) => {
 });
 function openImport() {
   $("import-form").reset();
+  $("tidy-downloads").checked = tidyOn();
   $("import-error").textContent = "";
   $("import-dialog").showModal();
 }
 $("import").addEventListener("click", openImport);
+$("tidy-downloads").addEventListener("change", (e) =>
+  localStorage.setItem(TIDY_KEY, e.target.checked ? "1" : "0"),
+);
 $("import-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const submit = e.submitter;
@@ -2342,11 +2578,14 @@ $("import-form").addEventListener("submit", async (e) => {
   try {
     let added = 0;
     const files = [...$("import-file").files];
+    const done = [];
     for (const file of files)
       try {
         added += await importTrades(file);
+        done.push([file, importFolders.get(file)]);
       } catch (error) {
         if (added) commit();
+        void tidyDownloads(done);
         throw files.length > 1
           ? new Error(`${file.name}：${error.message}`)
           : error;
@@ -2358,7 +2597,7 @@ $("import-form").addEventListener("submit", async (e) => {
     month = selectedDay.slice(0, 7);
     $("import-dialog").close();
     commit();
-    toast(`导入完成，新增 ${added} 笔`);
+    toast(`导入完成，新增 ${added} 笔${tidyNote(await tidyDownloads(done))}`);
   } catch (error) {
     $("import-error").textContent = error.message;
   } finally {
@@ -2463,7 +2702,24 @@ document.addEventListener("click", (e) => {
       : e.target
           .closest(".trades-table tbody tr")
           ?.querySelector("[data-trade], [data-copies]"));
+  const card =
+    !a &&
+    !e.target.closest("a, input, select, textarea, summary") &&
+    e.target.closest("[data-account-view]");
+  if (card) showAccount(card.dataset.accountView);
   if (!a) return;
+  if (a.dataset.accountOpen) showAccount(a.dataset.accountOpen);
+  if (a.dataset.accountTrades) {
+    $("trade-dialog").close();
+    $("account").value = a.dataset.accountTrades;
+    $("account").dispatchEvent(new Event("change", { bubbles: true }));
+    location.hash = "trades";
+  }
+  if (a.dataset.accountDay) {
+    selectedDay = a.dataset.accountDay;
+    month = selectedDay.slice(0, 7);
+    showDay(selectedDay);
+  }
   if (a.hasAttribute("data-snap-upload")) $("account-snapshot-file").click();
   if (a.hasAttribute("data-open-rule-library"))
     openRuleLibrary((draft) => openAccount(null, draft));
@@ -2510,7 +2766,8 @@ document.addEventListener("click", (e) => {
   if (a.dataset.trade) showTrade(a.dataset.trade);
   if (a.dataset.metric) showMetric(a.dataset.metric);
   if (a.hasAttribute("data-metric-back")) {
-    if (inspectedDay) showDay(inspectedDay);
+    if (inspectedAccount) showAccount(inspectedAccount);
+    else if (inspectedDay) showDay(inspectedDay);
     else if (inspectedMetric) showMetric(inspectedMetric);
   }
   if (a.hasAttribute("data-merge")) {
@@ -2552,7 +2809,8 @@ document.addEventListener("click", (e) => {
   }
 });
 $("trade-dialog").addEventListener("close", () => {
-  if (!$("trade-dialog").open) inspectedMetric = inspectedDay = null;
+  if (!$("trade-dialog").open)
+    inspectedMetric = inspectedDay = inspectedAccount = null;
 });
 $("account-picker-open").addEventListener("click", () => {
   $("account-query").value = "";

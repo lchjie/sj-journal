@@ -1,0 +1,348 @@
+/* Local addition, see NT-SYNC.md: larger evaluation / funded switch, and bigger controls on
+   wide screens such as a 32-inch 4K monitor. Loaded last so it wins over the earlier sheets. */
+
+.example-link[hidden] {
+  display: none;
+}
+.page-tools .stage-switch {
+  padding: 4px;
+  gap: 4px;
+  border-radius: 10px;
+}
+.page-tools .stage-switch button {
+  min-height: 34px;
+  padding: 6px 18px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 750;
+}
+.page-tools .stage-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--paper);
+}
+/* merge / expand copied trades */
+.text-button[data-merge] {
+  min-height: 32px;
+  padding: 5px 13px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.text-button[data-merge]:hover {
+  background: var(--soft);
+}
+
+@media (min-width: 1900px) {
+  .button {
+    min-height: 44px;
+    padding-inline: 17px;
+    font-size: 15px;
+  }
+  .button svg {
+    width: 17px;
+    height: 17px;
+  }
+  .header-actions .button {
+    min-height: 46px;
+  }
+  .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+  .icon-button svg {
+    width: 18px;
+    height: 18px;
+  }
+  .text-button,
+  .table-link {
+    font-size: 14px;
+  }
+  .text-button[data-merge] {
+    min-height: 40px;
+    padding: 7px 18px;
+    font-size: 15px;
+  }
+  .page-tools .stage-switch button {
+    min-height: 42px;
+    padding: 8px 26px;
+    font-size: 16px;
+  }
+  .session-zone,
+  .example-link {
+    padding: 9px 13px;
+    font-size: 14px;
+  }
+  .filters label,
+  .filter-account > label {
+    font-size: 13px;
+  }
+  .filters .ui-select-trigger,
+  .account-filter {
+    min-height: 46px;
+    font-size: 15px;
+  }
+  .segmented button {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .rail nav a {
+    min-height: 50px;
+    font-size: 15px;
+  }
+  .rail nav a svg {
+    width: 19px;
+    height: 19px;
+  }
+  .day-trade strong {
+    font-size: 14px;
+  }
+  .day-trade small {
+    font-size: 12px;
+  }
+
+  /* text: about two pixels larger everywhere on the page and in the drawer */
+  #content th {
+    font-size: 13px;
+  }
+  #content td {
+    font-size: 15px;
+  }
+  #content td .table-link {
+    font-size: 15px;
+  }
+  #content
+    :is(
+      .subtext,
+      .tag,
+      .hint,
+      small,
+      .calendar-labels span,
+      .calendar-key span,
+      .month-total,
+      .day-labels span,
+      .day-line i,
+      .panel-head p,
+      .macro-entry .impact,
+      .next-macro-time span,
+      .economy-controls label,
+      .event-form label
+    ),
+  #trade-detail :is(.subtext, small, .form-hint, .fill-list) {
+    font-size: 13px;
+  }
+  #content
+    :is(
+      .metric-label,
+      .form-hint,
+      .chart-value,
+      .fact-list span,
+      .fact-list strong,
+      .month-nav strong,
+      .week-total strong,
+      .day-heading span,
+      .day-trade small,
+      .text-button,
+      .account-card .subtext,
+      details summary,
+      details label,
+      details p
+    ),
+  #trade-detail :is(.text-button, .day-trade small, .fact-list span, .fact-list strong) {
+    font-size: 14px;
+  }
+  #content .day-heading .day-news {
+    font-size: 12px;
+  }
+  #content :is(.day-trade strong, p.empty),
+  #trade-detail :is(.day-trade strong, .detail-grid > div) {
+    font-size: 15px;
+  }
+  #content .day-money {
+    font-size: 16px;
+  }
+  #content h3,
+  #trade-detail h3 {
+    font-size: 16px;
+  }
+  #content .panel-head h2 {
+    font-size: 21px;
+  }
+  #content .chart-panel .panel-head h2 {
+    font-size: 14px;
+  }
+}
+
+/* import dialog: move imported files out of Downloads */
+.tidy-line {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.tidy-line label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+/* account detail drawer */
+.account-card[data-account-view] {
+  cursor: pointer;
+}
+.account-overview {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+.account-overview strong.number {
+  font-size: 20px;
+}
+.account-overview .drawer-pnl {
+  font-size: 30px;
+}
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.gauge {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--paper);
+}
+.gauge-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.gauge-track {
+  height: 8px;
+  margin: 8px 0 6px;
+  border-radius: 99px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.gauge-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.gauge.good .gauge-track i {
+  background: var(--green, #2f7a55);
+}
+.gauge.warn .gauge-track i {
+  background: #c98a2b;
+}
+.gauge.bad .gauge-track i {
+  background: var(--red, #b5483f);
+}
+.gauge.bad .gauge-head strong {
+  color: var(--red, #b5483f);
+}
+.gauge small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.account-curve {
+  position: relative;
+  height: 190px;
+  margin: 6px 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 0 0 22px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.account-curve svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.curve-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.curve-fill {
+  fill: var(--accent);
+  opacity: 0.08;
+}
+.curve-bad,
+.curve-good {
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+.curve-bad {
+  stroke: var(--red, #b5483f);
+}
+.curve-good {
+  stroke: var(--green, #2f7a55);
+}
+.curve-label {
+  position: absolute;
+  right: 8px;
+  transform: translateY(-110%);
+  font-size: 11px;
+  font-weight: 700;
+}
+.curve-label.bad {
+  color: var(--red, #b5483f);
+}
+.curve-label.good {
+  color: var(--green, #2f7a55);
+}
+.curve-axis {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+.account-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+.account-day {
+  margin-bottom: 12px;
+}
+.account-day-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+.account-day-head strong {
+  margin-left: auto;
+}
+@media (max-width: 700px) {
+  .account-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1900px) {
+  .gauge-head {
+    font-size: 15px;
+  }
+  .gauge small,
+  .curve-axis,
+  .curve-label {
+    font-size: 13px;
+  }
+}
